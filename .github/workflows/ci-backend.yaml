@@ -21,6 +21,9 @@ on:
     paths:
       - 'backend/src/**'
 
+permissions:
+  contents: read
+
 jobs:
   test:
     name: Run ESLint

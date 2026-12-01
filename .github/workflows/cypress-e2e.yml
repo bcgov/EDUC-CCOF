@@ -6,6 +6,10 @@ on:
         description: 'Path to Cypress test file'
         required: true
         default: '1-portal-login/portal-login-happy-path-e2e.cy.js'
+
+permissions:
+  contents: read
+
 jobs:
   cypress-run:
     name: Run Cypress E2E tests
