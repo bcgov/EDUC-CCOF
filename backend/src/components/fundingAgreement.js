@@ -5,15 +5,21 @@ const { isEmpty } = require('lodash');
 const log = require('./logger');
 const { buildFilterQuery } = require('./utils');
 const { isProgramYear2024OrLater } = require('../util/common');
+const { canAccessProgramYear, filterByProgramYearAccess } = require('../util/softLaunch');
 const { CHANGE_REQUEST_EXTERNAL_STATUS_CODES, CHANGE_REQUEST_TYPES, FUNDING_AGREEMENT_EXTERNAL_STATUS_TEXTS, FUNDING_AGREEMENT_STATUS_CODES } = require('../util/constants');
 const { FundingAgreementMappings } = require('../util/mapping/Mappings');
 const { MappableObjectForFront, MappableObjectForBack } = require('../util/mapping/MappableObject');
+
+const faRecord = (req) => ({ entitySet: 'ccof_funding_agreements', id: req.params.fundingAgreementId });
 
 async function getFundingAgreements(req, res) {
   try {
     const query = `${buildFilterQuery(req.query, FundingAgreementMappings)} and statuscode ne 101510002`; // 101510002 = 'Drafted'
     const response = await getOperation(`ccof_funding_agreements?${query}`);
-    const fundingAgreements = response?.value?.map((item) => new MappableObjectForFront(item, FundingAgreementMappings).toJSON()).filter((fa) => isProgramYear2024OrLater(fa.fundingAgreementTerm));
+    const mappedFundingAgreements = response?.value
+      ?.map((item) => new MappableObjectForFront(item, FundingAgreementMappings).toJSON())
+      .filter((fa) => isProgramYear2024OrLater(fa.fundingAgreementTerm));
+    const fundingAgreements = await filterByProgramYearAccess(req.session?.passport?.user, mappedFundingAgreements, (fa) => fa.programYearId);
     if (req.query.includePdf === 'true') {
       await Promise.all(
         fundingAgreements.map(async (fundingAgreement) => {
@@ -34,6 +40,9 @@ async function getFundingAgreement(req, res) {
     const operation = `ccof_funding_agreements(${req.params.fundingAgreementId})`;
     const response = await getOperation(operation);
     const fundingAgreement = new MappableObjectForFront(response, FundingAgreementMappings).toJSON();
+    if (!(await canAccessProgramYear(req.session?.passport?.user, fundingAgreement.programYearId))) {
+      return res.sendStatus(HttpStatus.NOT_FOUND);
+    }
     return res.status(HttpStatus.OK).json(fundingAgreement);
   } catch (e) {
     log.error(e);
@@ -43,6 +52,9 @@ async function getFundingAgreement(req, res) {
 
 async function getFundingAgreementPDF(req, res) {
   try {
+    if (!(await canAccessProgramYear(req.session?.passport?.user, faRecord(req)))) {
+      return res.sendStatus(HttpStatus.NOT_FOUND);
+    }
     const operation = `ccof_funding_agreements(${req.params.fundingAgreementId})/ccof_funding_pdf`;
     const response = await getOperation(operation);
     return res.status(HttpStatus.OK).json(response.value);
@@ -54,6 +66,9 @@ async function getFundingAgreementPDF(req, res) {
 
 async function updateFundingAgreement(req, res) {
   try {
+    if (!(await canAccessProgramYear(req.session?.passport?.user, faRecord(req)))) {
+      return res.sendStatus(HttpStatus.NOT_FOUND);
+    }
     const fundingAgreementPayload = new MappableObjectForBack(req.body, FundingAgreementMappings).toJSON();
     fundingAgreementPayload['ccof_sp_primary_contact_name@odata.bind'] = `/contacts(ccof_userid='${getUserGuid(req)}')`;
     const response = await patchOperationWithObjectId('ccof_funding_agreements', req.params.fundingAgreementId, fundingAgreementPayload);

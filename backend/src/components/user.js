@@ -32,6 +32,7 @@ const { MappableObjectForFront } = require('../util/mapping/MappableObject');
 const { getRoles } = require('../components/lookup');
 const { getRawContactFacilities } = require('./contact');
 const { isFacilityAdmin, isProgramYear2024OrLater } = require('../util/common');
+const { getIsSoftLaunchContact, getProgramYearAccess } = require('../util/softLaunch');
 
 async function getUserInfo(req, res) {
   const userInfo = getSessionUser(req);
@@ -111,12 +112,14 @@ async function getUserInfo(req, res) {
     if (userResponse === null) {
       createUser(req, roleId);
     }
+    req.session.passport.user.isSoftLaunch = false;
 
     // Add the default role to the response so the user can create Organization and Applications
     const role = { roleId, roleNumber };
     const result = {
       ...resData,
       role,
+      isSoftLaunch: false,
     };
 
     return res.status(HttpStatus.OK).json(result);
@@ -128,6 +131,11 @@ async function getUserInfo(req, res) {
     user.role = new MappableObjectForFront(userResponse.portalRole, RoleMappings).data;
     req.session.passport.user.role = user.role;
   }
+
+  // ASSUMPTION (BA): an impersonating ministry user gets the impersonated provider's Soft Launch access.
+  user.isSoftLaunch = await getIsSoftLaunchContact(user.contactId);
+  req.session.passport.user.isSoftLaunch = user.isSoftLaunch;
+  const programYearAccess = await getProgramYearAccess(user);
 
   // Get facilities for Facility Admin users
   if (isFacilityAdmin(user)) {
@@ -145,7 +153,9 @@ async function getUserInfo(req, res) {
     //call the funding agreement table and load that to the application
     let operation = `ccof_funding_agreements?$filter=_ccof_organization_value eq '${organization.organizationId}'`;
     let fundingAgreementDetails = (await getOperation(operation)).value;
-    const filteredApplications = userResponse.application.filter((application) => isProgramYear2024OrLater(application.ccof_ProgramYear?.ccof_name));
+    const filteredApplications = userResponse.application.filter(
+      (application) => isProgramYear2024OrLater(application.ccof_ProgramYear?.ccof_name) && programYearAccess.canAccessId(application.ccof_ProgramYear?.ccof_program_yearid),
+    );
     filteredApplications.forEach((ap) => {
       let application = new MappableObjectForFront(ap, UserProfileApplicationMappings).data;
       application.organizationProviderType = getLabelFromValue(application.organizationProviderType, ORGANIZATION_PROVIDER_TYPES);

@@ -9,6 +9,8 @@ const log = require('./logger');
 
 const Redis = require('../util/redis/redis-client');
 const REDIS_EXPIRE_ARGS = [3600, 'NX'];
+// Versioned cache key: bump it whenever the shape of the cached lookups changes.
+const LOOKUPS_CACHE_KEY = 'lookups_v2';
 
 const organizationType = [
   {
@@ -109,6 +111,7 @@ async function getProgramYear() {
     const currentStatus = year.status;
 
     year.status = getLabelFromValue(currentStatus, PROGRAM_YEAR_STATUS_CODES);
+    year.isPreRelease = year.isPreRelease === true;
     if (currentStatus === PROGRAM_YEAR_STATUS_CODES.CURRENT) {
       programYears.newApp = year;
     } else if (currentStatus === PROGRAM_YEAR_STATUS_CODES.FUTURE) {
@@ -125,14 +128,15 @@ async function getProgramYear() {
   if (!programYears.renewal) programYears.renewal = programYears.list[0];
 
   // Set the program year for a new application
-  if (programYears.newApp?.intakeEnd) {
+  // ASSUMPTION (BA): new organizations are never moved onto a pre-release program year.
+  if (programYears.newApp?.intakeEnd && !programYears.renewal?.isPreRelease) {
     const intakeDate = new Date(programYears.newApp?.intakeEnd);
     programYears.newApp = new Date() > intakeDate ? programYears.renewal : programYears.newApp;
   }
   return programYears;
 }
 
-async function getLookupInfo(_req, res) {
+async function getCachedLookups() {
   /**
    * Look ups from Dynamics365.
    * status code values are:
@@ -143,7 +147,7 @@ async function getLookupInfo(_req, res) {
    */
   let resData;
   try {
-    resData = await Redis.jsonGet('lookups');
+    resData = await Redis.jsonGet(LOOKUPS_CACHE_KEY);
   } catch (e) {
     log.error('Could not get the lookup data from Redis', e);
   }
@@ -169,11 +173,15 @@ async function getLookupInfo(_req, res) {
       healthAuthorities: healthAuthorities,
       roles: roles,
     };
-    Redis.jsonSet('lookups', '$', resData)
-      .then(() => Redis.expire('lookups', ...REDIS_EXPIRE_ARGS))
+    Redis.jsonSet(LOOKUPS_CACHE_KEY, '$', resData)
+      .then(() => Redis.expire(LOOKUPS_CACHE_KEY, ...REDIS_EXPIRE_ARGS))
       .catch((error) => log.error('Could not set lookups with Redis', error));
   }
-  return res.status(HttpStatus.OK).json(resData);
+  return resData;
+}
+
+async function getLookupInfo(_req, res) {
+  return res.status(HttpStatus.OK).json(await getCachedLookups());
 }
 
 async function getSystemMessages(_req, res) {
@@ -240,6 +248,7 @@ async function getRoles() {
 module.exports = {
   getLookupInfo,
   getLicenseCategory,
+  getCachedLookups,
   getRoles,
   getSystemMessages,
 };

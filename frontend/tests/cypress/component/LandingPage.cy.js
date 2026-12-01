@@ -460,6 +460,78 @@ describe('<LandingPage />', () => {
       });
       cy.contains('button', 'Update your PCF');
     });
+
+    context('Soft Launch pre-release year', () => {
+      const PY_CURRENT = 'py-2026';
+      const PY_PRE_RELEASE = 'py-2027';
+      const dayMs = 24 * 60 * 60 * 1000;
+
+      const mountRenewalWindow = (isSoftLaunch) => {
+        localStorage.setItem('jwtToken', 'test-token');
+        cy.intercept('GET', '**/api/**', { body: [] });
+        cy.intercept('GET', '**/fundingAgreements/exists*', { body: { exists: true } }).as('faExists');
+        mountWithPinia({
+          app: {
+            programYearList: {
+              list: [
+                { programYearId: PY_CURRENT, name: '2026-27 FY', order: 7, isPreRelease: false },
+                {
+                  programYearId: PY_PRE_RELEASE,
+                  name: '2027-28 FY',
+                  order: 8,
+                  previousYearId: PY_CURRENT,
+                  intakeStart: new Date(Date.now() - dayMs).toISOString(),
+                  intakeEnd: new Date(Date.now() + 30 * dayMs).toISOString(),
+                  isPreRelease: true,
+                },
+              ],
+              renewal: { programYearId: PY_PRE_RELEASE },
+            },
+          },
+          application: {
+            applicationType: APPLICATION_TYPES.RENEWAL,
+            applicationStatus: APPLICATION_STATUSES.SUBMITTED,
+            ccofApplicationStatus: 'ACTIVE',
+            applicationId: 'app-2026',
+            programYearId: PY_CURRENT,
+            applicationMap: new Map([
+              [
+                PY_CURRENT,
+                {
+                  applicationId: 'app-2026',
+                  applicationType: APPLICATION_TYPES.RENEWAL,
+                  applicationStatus: APPLICATION_STATUSES.SUBMITTED,
+                  ccofApplicationStatus: 'ACTIVE',
+                  ccofProgramYearId: PY_CURRENT,
+                  ccofProgramYearName: '2026-27 FY',
+                  ccofProgramYearStatus: 'CURRENT',
+                },
+              ],
+            ]),
+          },
+          organization: { organizationId: 'org-1', organizationAccountNumber },
+          ...createAuthStore(
+            { serverTime: new Date().toISOString(), isSoftLaunch },
+            { permissions: [PERMISSIONS.CREATE_RENEWAL_PCF] },
+          ),
+        });
+      };
+
+      it('lets a Soft Launch user renew into the pre-release year', () => {
+        mountRenewalWindow(true);
+        cy.wait('@faExists').its('request.url').should('include', `programYearId=${PY_PRE_RELEASE}`);
+        cy.contains('p', 'Renew my Funding Agreement 2027-28').should('not.have.css', 'pointer-events', 'none');
+        cy.contains('button', 'Renew my Funding Agreement').should('not.be.disabled');
+      });
+
+      it('shows a standard user the card as it is outside the renewal window', () => {
+        mountRenewalWindow(false);
+        cy.contains('p', 'Renew my Funding Agreement').should('have.css', 'pointer-events', 'none');
+        cy.contains('2027-28').should('not.exist');
+        cy.contains('button', 'Renew my Funding Agreement').should('be.disabled');
+        cy.get('@faExists.all').should('have.length', 0);
+      });
+    });
   });
 
   context('Request a Change Card', () => {

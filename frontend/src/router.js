@@ -1126,6 +1126,10 @@ router.beforeEach((to, _from, next) => {
                 }
               }
 
+              if (to.params?.programYearGuid && !authStore.canAccessProgramYear(to.params.programYearGuid)) {
+                return next({ name: 'unauthorized' });
+              }
+
               const navBarStore = useNavBarStore();
               await navBarStore.setUrlDetails(to);
               if (authStore.isMinistryUser && !authStore.impersonateId && to.path !== PATHS.ROOT.IMPERSONATE) {
