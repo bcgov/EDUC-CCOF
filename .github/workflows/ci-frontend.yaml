@@ -21,6 +21,9 @@ on:
       - "frontend/src/**"
       - "frontend/src/**"
 
+permissions:
+  contents: read
+
 jobs:
   test:
     name: Run ESLint

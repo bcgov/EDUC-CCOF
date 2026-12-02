@@ -13,6 +13,9 @@ on:
   workflow_dispatch:
 jobs:
   build-and-deploy-redis:
+    permissions:
+      contents: read
+      packages: write
     runs-on: ubuntu-24.04
     environment: prod
 
