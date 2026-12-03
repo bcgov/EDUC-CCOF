@@ -35,7 +35,9 @@ export const useAuthStore = defineStore('auth', {
       return (programYearId) => {
         if (!programYearId) return true;
         const appStore = useAppStore();
-        const programYear = appStore.programYearList?.list?.find((year) => year.programYearId === programYearId);
+        const programYear = appStore.programYearList?.list?.find(
+          (year) => year.programYearId?.toLowerCase() === String(programYearId).toLowerCase(),
+        );
         return !programYear?.isPreRelease || this.isSoftLaunchUser;
       };
     },

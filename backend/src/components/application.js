@@ -69,6 +69,7 @@ async function getRenewalApplicationCCOF(req, res) {
 
 async function updateApplication(req, res) {
   try {
+    if (!(await canAccessProgramYear(req.session?.passport?.user, { entitySet: 'ccof_applications', id: req.params.applicationId }))) return res.sendStatus(HttpStatus.NOT_FOUND);
     const response = await patchOperationWithObjectId('ccof_applications', req.params.applicationId, new MappableObjectForBack(req.body, ApplicationSummaryMappings).toJSON());
     return res.status(HttpStatus.OK).json(response);
   } catch (e) {

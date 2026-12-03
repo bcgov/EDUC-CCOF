@@ -14,8 +14,8 @@ jest.mock('../../src/components/lookup', () => ({ getCachedLookups: jest.fn() })
 const { getOperation, postOperation, patchOperationWithObjectId } = require('../../src/components/utils');
 const { getCachedLookups } = require('../../src/components/lookup');
 const { canAccessProgramYear, filterByProgramYearAccess, getIsSoftLaunchContact } = require('../../src/util/softLaunch');
-const { getFundingAgreement, getFundingAgreementPDF, updateFundingAgreement } = require('../../src/components/fundingAgreement');
-const { renewCCOFApplication, submitApplication } = require('../../src/components/application');
+const { getFundingAgreement, getFundingAgreementPDF, getLatestFundingAgreementActionStatus, updateFundingAgreement } = require('../../src/components/fundingAgreement');
+const { renewCCOFApplication, submitApplication, updateApplication } = require('../../src/components/application');
 
 const PY_2026 = 'aaaaaaaa-0000-0000-0000-000000002026';
 const PY_2027 = 'aaaaaaaa-0000-0000-0000-000000002027';
@@ -156,12 +156,38 @@ describe('endpoint checks', () => {
     });
   });
 
+  describe('GET /fundingAgreements/latest-action-status', () => {
+    it("gives a standard user the 2026-27 FA's status when a newer 2027-28 FA exists", async () => {
+      const fa = (id, programYearId, term, status) => ({
+        ccof_funding_agreementid: id,
+        ccof_version: 1,
+        _ccof_programyear_value: programYearId,
+        '_ccof_programyear_value@OData.Community.Display.V1.FormattedValue': term,
+        'ccof_external_portal_status@OData.Community.Display.V1.FormattedValue': status,
+      });
+      getOperation.mockImplementation(async (operation) =>
+        operation.startsWith('ccof_funding_agreements') ? { value: [fa('fa-2026', PY_2026, '2026-27 FY', 'Active'), fa('fa-2027', PY_2027, '2027-28 FY', 'Drafted – Provider Action Required')] } : { value: [] },
+      );
+      const res = mockRes();
+      await getLatestFundingAgreementActionStatus(mockReq(standardUser, { query: { organizationId: 'org-id' } }), res);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ fundingAgreementId: 'fa-2026', programYearId: PY_2026, isProviderActionRequired: false }));
+    });
+  });
+
   describe('PATCH /application/declaration/submit/:applicationId', () => {
     it('404s a standard user submitting a pre-release application, without patching it', async () => {
       getOperation.mockResolvedValue({ _ccof_programyear_value: PY_2027 });
       const res = mockRes();
       await submitApplication(mockReq(standardUser, { params: { applicationId: APP_ID } }), res);
       expect(getOperation).toHaveBeenCalledWith(`ccof_applications(${APP_ID})?$select=_ccof_programyear_value`);
+      expect(res.sendStatus).toHaveBeenCalledWith(404);
+      expect(patchOperationWithObjectId).not.toHaveBeenCalled();
+    });
+
+    it('404s a standard user setting a pre-release application to Submitted via PATCH /application/:applicationId', async () => {
+      getOperation.mockResolvedValue({ _ccof_programyear_value: PY_2027 });
+      const res = mockRes();
+      await updateApplication(mockReq(standardUser, { params: { applicationId: APP_ID }, body: { applicationStatus: 'SUBMITTED' } }), res);
       expect(res.sendStatus).toHaveBeenCalledWith(404);
       expect(patchOperationWithObjectId).not.toHaveBeenCalled();
     });

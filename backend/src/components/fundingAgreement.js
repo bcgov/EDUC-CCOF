@@ -111,10 +111,12 @@ async function getLatestFundingAgreementActionStatus(req, res) {
       ),
       hasSubmittedChangeRequest(organizationId),
     ]);
-    const latestFundingAgreement = fundingAgreementsResponse?.value
+    const mappedFundingAgreements = fundingAgreementsResponse?.value
       ?.map((item) => new MappableObjectForFront(item, FundingAgreementMappings).toJSON())
-      .filter((fa) => isProgramYear2024OrLater(fa.fundingAgreementTerm))
-      .sort((a, b) => b.fundingAgreementTerm.localeCompare(a.fundingAgreementTerm) || Number(b.fundingAgreementOrderNumber ?? 0) - Number(a.fundingAgreementOrderNumber ?? 0))[0];
+      .filter((fa) => isProgramYear2024OrLater(fa.fundingAgreementTerm));
+    const latestFundingAgreement = (await filterByProgramYearAccess(req.session?.passport?.user, mappedFundingAgreements, (fa) => fa.programYearId))?.sort(
+      (a, b) => b.fundingAgreementTerm.localeCompare(a.fundingAgreementTerm) || Number(b.fundingAgreementOrderNumber ?? 0) - Number(a.fundingAgreementOrderNumber ?? 0),
+    )[0];
     return res.status(HttpStatus.OK).json({
       fundingAgreementId: latestFundingAgreement?.fundingAgreementId ?? null,
       fundingAgreementOrderNumber: latestFundingAgreement?.fundingAgreementOrderNumber ?? null,

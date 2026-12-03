@@ -2,7 +2,7 @@
 const { getOperation, getLabelFromValue } = require('./utils');
 const HttpStatus = require('http-status-codes');
 const _ = require('lodash');
-const { PROGRAM_YEAR_STATUS_CODES, ORGANIZATION_PROVIDER_TYPES, CHANGE_REQUEST_TYPES } = require('../util/constants');
+const { PROGRAM_YEAR_STATUS_CODES, ORGANIZATION_PROVIDER_TYPES, CHANGE_REQUEST_TYPES, ROLES } = require('../util/constants');
 const { PermissionMappings, ProgramYearMappings, RoleMappings, SystemMessagesMappings } = require('../util/mapping/Mappings');
 const { MappableObjectForFront } = require('../util/mapping/MappableObject');
 const log = require('./logger');
@@ -171,7 +171,7 @@ async function getCachedLookups() {
       familyLicenseCategory: licenseCategory.familyLicenseCategory,
       'changeRequestTypes:': CHANGE_REQUEST_TYPES,
       healthAuthorities: healthAuthorities,
-      roles: roles,
+      roles: roles?.filter((role) => String(role.roleNumber) !== ROLES.SOFT_LAUNCH),
     };
     Redis.jsonSet(LOOKUPS_CACHE_KEY, '$', resData)
       .then(() => Redis.expire(LOOKUPS_CACHE_KEY, ...REDIS_EXPIRE_ARGS))
