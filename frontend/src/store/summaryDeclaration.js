@@ -16,7 +16,6 @@ import {
   CHANGE_REQUEST_TYPES,
   DECLARATION_TEXT_VERSIONS,
   ORGANIZATION_PROVIDER_TYPES,
-  PROGRAM_YEAR_LANGUAGE_TYPES,
 } from '@/utils/constants.js';
 import { checkSession } from '@/utils/session.js';
 
@@ -463,8 +462,6 @@ export const useSummaryDeclarationStore = defineStore('summaryDeclaration', {
                 (document) => document.facilityId === mtfiFacility.facilityId,
               );
 
-              mtfiFacility.isProgramYearLanguageHistorical =
-                appStore.getLanguageYearLabel === PROGRAM_YEAR_LANGUAGE_TYPES.HISTORICAL;
               mtfiFacility.languageYearLabel = appStore.getLanguageYearLabel;
               mtfiFacility.applicationTemplateVersion = applicationStore.applicationTemplateVersion;
             }

@@ -549,11 +549,10 @@ export default {
 
   // RFI VALIDATIONS
   isRFIComplete(rfi, languageYearLabel, applicationTemplateVersion) {
-    const isProgramYearLanguageHistorical = languageYearLabel === PROGRAM_YEAR_LANGUAGE_TYPES.HISTORICAL;
     return (
       !isEmpty(rfi) &&
       this.isExceptionalCircumstancesComplete(rfi) &&
-      this.isDirectCareStaffWagesIncreasesComplete(rfi, isProgramYearLanguageHistorical) &&
+      this.isDirectCareStaffWagesIncreasesComplete(rfi, languageYearLabel) &&
       this.isPSEIncreaseInHoursOfOperationComplete(rfi) &&
       this.isPSEIncreasingConnectionToIndigenousComplete(rfi) &&
       (!this.isApplicationTemplateV4OrHigher(applicationTemplateVersion) || this.isPSEInclusionComplete(rfi)) &&
