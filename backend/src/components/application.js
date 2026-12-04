@@ -28,12 +28,17 @@ const { getNmfApplicationByCcfriId } = require('./nmfApplication');
 const { mapFundingObjectForFront } = require('./funding');
 const pLimit = require('p-limit');
 const { restrictFacilities } = require('../util/common');
+const { canAccessProgramYear, getProgramYearAccess } = require('../util/softLaunch');
 
 const { ChangeRequestMappings, ChangeActionRequestMappings, NewFacilityMappings, MtfiMappings } = require('../util/mapping/ChangeRequestMappings');
 
 async function renewCCOFApplication(req, res) {
   try {
     const application = req.body;
+    const access = await getProgramYearAccess(req.session?.passport?.user);
+    if (access.restricted && (!application.programYearId || !access.canAccessId(application.programYearId))) {
+      return res.sendStatus(HttpStatus.NOT_FOUND);
+    }
     const payload = {
       ccof_providertype: application.providerType === 'GROUP' ? ORGANIZATION_PROVIDER_TYPES.GROUP : ORGANIZATION_PROVIDER_TYPES.FAMILY,
       ccof_applicationtype: CCOF_APPLICATION_TYPES.RENEW,
@@ -64,6 +69,7 @@ async function getRenewalApplicationCCOF(req, res) {
 
 async function updateApplication(req, res) {
   try {
+    if (!(await canAccessProgramYear(req.session?.passport?.user, { entitySet: 'ccof_applications', id: req.params.applicationId }))) return res.sendStatus(HttpStatus.NOT_FOUND);
     const response = await patchOperationWithObjectId('ccof_applications', req.params.applicationId, new MappableObjectForBack(req.body, ApplicationSummaryMappings).toJSON());
     return res.status(HttpStatus.OK).json(response);
   } catch (e) {
@@ -359,6 +365,9 @@ async function submitApplication(req, res) {
   const ccfriFacilitiesToLock = JSON.parse(JSON.stringify(declaration));
   declaration = declaration.toJSON();
   try {
+    if (!(await canAccessProgramYear(req.session?.passport?.user, { entitySet: 'ccof_applications', id: req.params.applicationId }))) {
+      return res.sendStatus(HttpStatus.NOT_FOUND);
+    }
     delete declaration.facilities;
     let response = await patchOperationWithObjectId('ccof_applications', req.params.applicationId, declaration);
 
