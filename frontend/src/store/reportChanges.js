@@ -5,7 +5,7 @@ import ApiService from '@/common/apiService.js';
 import { useApplicationStore } from '@/store/application.js';
 import { useOrganizationStore } from '@/store/ccof/organization.js';
 import { useNavBarStore } from '@/store/navBar.js';
-import { isAnyChangeRequestActive } from '@/utils/common.js';
+import { getProgramYearForNewChangeRequest, isAnyChangeRequestActive } from '@/utils/common.js';
 import { ApiRoutes, CHANGE_REQUEST_TYPES, CHANGE_TYPES, DOCUMENT_TYPES } from '@/utils/constants.js';
 import { checkSession } from '@/utils/session.js';
 
@@ -309,9 +309,17 @@ export const useReportChangesStore = defineStore('reportChanges', {
       const organizationStore = useOrganizationStore();
 
       checkSession();
+      // Callers pass string change types (the backend maps them to optionset values).
+      // Only "Report other changes" (PDF_CHANGE) is stamped with the CMS Current program
+      // year; MTFI (PARENT_FEE_CHANGE) keeps the session program year.
+      const { programYearId, applicationId } =
+        changeType === 'PDF_CHANGE'
+          ? getProgramYearForNewChangeRequest()
+          : { programYearId: applicationStore.programYearId, applicationId: applicationStore.applicationId };
+
       let payload = {
-        applicationId: applicationStore.applicationId,
-        programYearId: applicationStore.programYearId,
+        applicationId: applicationId,
+        programYearId: programYearId,
         providerType: organizationStore.getOrgProviderTypeID,
         changeType: changeType,
       };

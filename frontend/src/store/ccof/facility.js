@@ -7,6 +7,7 @@ import { useApplicationStore } from '@/store/application.js';
 import { useOrganizationStore } from '@/store/ccof/organization.js';
 import { useNavBarStore } from '@/store/navBar.js';
 import { useReportChangesStore } from '@/store/reportChanges.js';
+import { getProgramYearForNewChangeRequest } from '@/utils/common.js';
 import { CHANGE_REQUEST_TYPES } from '@/utils/constants';
 import { ApiRoutes, ORGANIZATION_PROVIDER_TYPES } from '@/utils/constants.js';
 import { checkSession } from '@/utils/session.js';
@@ -105,9 +106,13 @@ export const useFacilityStore = defineStore('facility', {
             }
           }
           if (!changeActionId) {
+            // Add-New-Facility change requests are stamped with the CMS Current program year
+            // and that year's application. That application is also what the new facility's
+            // base funding gets attached to.
+            const crContext = getProgramYearForNewChangeRequest();
             const changeRequestPayload = {
-              applicationId: applicationStore.applicationId,
-              programYearId: applicationStore.programYearId,
+              applicationId: crContext.applicationId,
+              programYearId: crContext.programYearId,
               changeType: 'NEW_FACILITY',
             };
             const changeRequestResponse = await ApiService.apiAxios.post(
@@ -121,7 +126,7 @@ export const useFacilityStore = defineStore('facility', {
               changeRequestId: changeRequestResponse.data?.changeRequestId,
               agreeConsentCertify: null,
               applicableSector: null,
-              applicationId: applicationStore.applicationId,
+              applicationId: crContext.applicationId,
               belongsToUnion: null,
               changeActions: [
                 {
@@ -148,13 +153,15 @@ export const useFacilityStore = defineStore('facility', {
               latestSubmissionDate: null,
               optInECEWE: null,
               orgContactName: null,
-              programYearId: applicationStore.programYearId,
+              programYearId: crContext.programYearId,
               providerType: ORGANIZATION_PROVIDER_TYPES.GROUP,
               status: 1,
               unlockDeclaration: false,
             };
             reportChangesStore.addNewChangeRequestToMap(changeRequestNewFacilityModel);
             changeActionId = changeRequestResponse.data?.changeActionId;
+            // the base funding record for the new facility attaches to this application
+            payload.applicationId = crContext.applicationId;
           }
           const response = await ApiService.apiAxios.post(
             `${ApiRoutes.CHANGE_REQUEST_NEW_FAC}/${changeActionId}`,
