@@ -6,6 +6,15 @@ const { MappableObjectForFront, MappableObjectForBack } = require('../util/mappi
 const { ContactMappings, ContactFacilityMappings, FacilityMappings } = require('../util/mapping/Mappings');
 const { getRoles } = require('../components/lookup');
 const log = require('./logger');
+const { ROLES } = require('../util/constants');
+
+const SOFT_LAUNCH_PRIMARY_ROLE_MESSAGE = 'Soft Launch cannot be assigned as a primary role.';
+
+async function isSoftLaunchRole(role) {
+  if (!role?.roleId) return false;
+  const roles = (await getRoles()) ?? [];
+  return roles.some((r) => r.roleId === role.roleId && String(r.roleNumber) === ROLES.SOFT_LAUNCH);
+}
 
 async function getActiveContactsByOrgID(orgId) {
   const operation = `contacts?$select=contactid,ccof_username,firstname,lastname,telephone1,emailaddress1,_ccof_ccof_portal_id_value&$filter=(_parentcustomerid_value eq ${orgId} and statecode eq 0)`;
@@ -80,6 +89,9 @@ async function getRawContactFacilities(contactId) {
 
 async function createContact(req, res) {
   try {
+    if (await isSoftLaunchRole(req.body.role)) {
+      return res.status(HttpStatus.BAD_REQUEST).json({ message: SOFT_LAUNCH_PRIMARY_ROLE_MESSAGE });
+    }
     if (req.body.bceid) {
       const existingContact = (await getOperation(`contacts?$filter=ccof_username eq '${req.body.bceid}'`))?.value?.[0];
 
@@ -124,6 +136,9 @@ async function createContact(req, res) {
 
 async function linkExistingContactWithAnOrg(req, res) {
   try {
+    if (await isSoftLaunchRole(req.body.role)) {
+      return res.status(HttpStatus.BAD_REQUEST).json({ message: SOFT_LAUNCH_PRIMARY_ROLE_MESSAGE });
+    }
     const { contactId, organizationId, role, facilities } = req.body;
 
     const existingContact = (await getOperation(`contacts?$select=contactid,firstname,lastname,_parentcustomerid_value,statecode&$filter=contactid eq ${contactId}`))?.value?.[0];
@@ -206,6 +221,9 @@ async function syncContactFacilities(contactId, incomingFacilityIds = []) {
 
 async function updateContact(req, res) {
   try {
+    if (await isSoftLaunchRole(req.body.role)) {
+      return res.status(HttpStatus.BAD_REQUEST).json({ message: SOFT_LAUNCH_PRIMARY_ROLE_MESSAGE });
+    }
     const payload = new MappableObjectForBack(req.body, ContactMappings).toJSON();
     if (req.body.role?.roleId) {
       payload['ccof_ccof_portal_id@odata.bind'] = `/ofm_portal_roles(${req.body.role.roleId})`;

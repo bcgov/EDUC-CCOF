@@ -30,6 +30,17 @@ export const useAuthStore = defineStore('auth', {
         return state.permissions?.some((p) => requiredPermissions.includes(p));
       };
     },
+    isSoftLaunchUser: (state) => state.userInfo?.isSoftLaunch === true,
+    canAccessProgramYear() {
+      return (programYearId) => {
+        if (!programYearId) return true;
+        const appStore = useAppStore();
+        const programYear = appStore.programYearList?.list?.find(
+          (year) => year.programYearId?.toLowerCase() === String(programYearId).toLowerCase(),
+        );
+        return !programYear?.isPreRelease || this.isSoftLaunchUser;
+      };
+    },
     isFacilityAdmin: (state) => {
       return (
         state.userInfo?.role?.roleNumber === ROLES.FAC_ADMIN_ADVANCED ||

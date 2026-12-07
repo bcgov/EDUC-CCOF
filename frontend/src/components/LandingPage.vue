@@ -454,7 +454,7 @@ export default {
     };
   },
   computed: {
-    ...mapState(useAuthStore, ['userInfo']),
+    ...mapState(useAuthStore, ['userInfo', 'canAccessProgramYear']),
     ...mapState(useAppStore, ['programYearList']),
     ...mapState(useApplicationStore, [
       'latestProgramYearId',
@@ -487,7 +487,8 @@ export default {
     ]),
     ...mapState(useReportChangesStore, ['changeRequestStore']),
     nextProgramYear() {
-      return this.programYearList?.list?.find((el) => el.previousYearId == this.latestProgramYearId);
+      const nextProgramYear = this.programYearList?.list?.find((el) => el.previousYearId == this.latestProgramYearId);
+      return this.canAccessProgramYear(nextProgramYear?.programYearId) ? nextProgramYear : undefined;
     },
     renewYearLabel() {
       if (
@@ -766,7 +767,7 @@ export default {
         if (this.hasPermission(this.PERMISSIONS.VIEW_A_CR)) {
           await this.getChangeRequestList(this.organizationId);
         }
-        if (this.hasPermission(this.PERMISSIONS.CREATE_RENEWAL_PCF)) {
+        if (this.hasPermission(this.PERMISSIONS.CREATE_RENEWAL_PCF) && this.nextProgramYear?.programYearId) {
           this.renewalYearHasDraftProviderActionRequiredFA = await FundingAgreementService.checkFundingAgreementExists({
             organizationId: this.organizationId,
             programYearId: this.nextProgramYear?.programYearId,

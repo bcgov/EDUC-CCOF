@@ -20,7 +20,8 @@ jest.mock('../../src/components/lookup', () => ({
 
 const utils = require('../../src/components/utils');
 const log = require('../../src/components/logger');
-const { createContact, linkExistingContactWithAnOrg } = require('../../src/components/contact');
+const { getRoles } = require('../../src/components/lookup');
+const { createContact, linkExistingContactWithAnOrg, updateContact } = require('../../src/components/contact');
 
 const { getOperation, postOperation, patchOperationWithObjectId, deleteOperationWithObjectId, getUserName } = utils;
 
@@ -367,6 +368,18 @@ describe('contact component', () => {
       expect(log.info).toHaveBeenCalledWith(
         `Linked orphaned BCeID contact [${CONTACT_ID}] to organization [${ORG_ID}] by user [testadmin]`,
       );
+    });
+  });
+
+  describe('updateContact', () => {
+    it('rejects setting the primary role to Soft Launch (14) with a 400 and writes nothing', async () => {
+      getRoles.mockResolvedValue([{ roleId: ROLE_ID, roleNumber: '14', roleName: 'Soft Launch' }]);
+      const res = mockRes();
+
+      await updateContact({ params: { contactId: CONTACT_ID }, body: { role: { roleId: ROLE_ID } } }, res);
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(patchOperationWithObjectId).not.toHaveBeenCalled();
     });
   });
 });

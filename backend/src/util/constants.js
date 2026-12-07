@@ -171,6 +171,8 @@ const ROLES = Object.freeze({
   FAC_ADMIN_ADVANCED: '11',
   FAC_ADMIN_BASIC: '13',
   READ_ONLY: '12',
+  // Add-on role, linked via the N:N ccof_contact_ofm_portal_role, not ccof_ccof_portal_id.
+  SOFT_LAUNCH: '14',
 });
 
 const PERMISSIONS = Object.freeze({

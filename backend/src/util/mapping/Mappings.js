@@ -472,6 +472,7 @@ const ProgramYearMappings = [
   { back: 'ccof_programyearnumber', front: 'order' },
   { back: 'statuscode', front: 'status' },
   { back: 'ccof_program_yearid', front: 'programYearId' },
+  { back: 'ccof_is_pre_release', front: 'isPreRelease' },
 ];
 
 const MessageMappings = [
