@@ -1,10 +1,15 @@
 import { StatusCodes } from 'http-status-codes';
 
-import ChangeNotificationDialogue from '@/components/requestChanges/ChangeNotificationDialogue.vue';
-import vuetify from '@/plugins/vuetify';
 import { useFacilityStore } from '@/store/ccof/facility.js';
 import { useReportChangesStore } from '@/store/reportChanges.js';
 import { ApiRoutes, CHANGE_TYPES, PATHS, changeUrlGuid } from '@/utils/constants.js';
+import {
+  CHANGE_ACTION_ID,
+  CHANGE_REQUEST_ID,
+  interceptCreateChangeRequest,
+  mockJwtLifecycle,
+  mountChangeNotificationDialogue,
+} from './changeRequestTestHelpers.js';
 
 // The provider has already submitted their renewal, so the session sits on the FUTURE program year.
 const FUTURE_PROGRAM_YEAR_ID = 'future-program-year-id';
@@ -12,8 +17,8 @@ const FUTURE_APPLICATION_ID = 'future-application-id';
 const CURRENT_PROGRAM_YEAR_ID = 'current-program-year-id';
 const CURRENT_APPLICATION_ID = 'current-application-id';
 
-const CHANGE_REQUEST_ID = '000';
-const CHANGE_ACTION_ID = '111';
+const SESSION_PROGRAM_YEAR_LABEL = '2027-2028';
+const CURRENT_PROGRAM_YEAR_LABEL = '2026-2027';
 
 /**
  * Builds a store state where:
@@ -36,14 +41,14 @@ function buildInitialState({ includeCurrentYearApplication = true, organizationI
         list: [
           {
             programYearId: FUTURE_PROGRAM_YEAR_ID,
-            name: '2027-2028',
+            name: SESSION_PROGRAM_YEAR_LABEL,
             status: 'FUTURE',
             order: 7,
             previousYearId: CURRENT_PROGRAM_YEAR_ID,
           },
           {
             programYearId: CURRENT_PROGRAM_YEAR_ID,
-            name: '2026-2027',
+            name: CURRENT_PROGRAM_YEAR_LABEL,
             status: 'CURRENT',
             order: 6,
             previousYearId: null,
@@ -54,47 +59,22 @@ function buildInitialState({ includeCurrentYearApplication = true, organizationI
     application: {
       programYearId: FUTURE_PROGRAM_YEAR_ID,
       applicationId: FUTURE_APPLICATION_ID,
+      programYearLabel: SESSION_PROGRAM_YEAR_LABEL,
       applicationMap,
     },
     ...(organizationId ? { organization: { organizationId } } : {}),
   };
 }
 
-function interceptCreateChangeRequest() {
-  cy.intercept('POST', `${ApiRoutes.CHANGE_REQUEST_DOCUMENTS}`, {
-    statusCode: StatusCodes.OK,
-    body: { changeRequestId: CHANGE_REQUEST_ID, changeActionId: CHANGE_ACTION_ID },
-  }).as('postChangeRequest');
-}
-
-function mountWithPinia(initialState = {}) {
-  cy.setupPinia({ initialState, stubActions: false }).then((pinia) => {
-    const pushStub = cy.stub().as('routerPush');
-    cy.mount(ChangeNotificationDialogue, {
-      global: {
-        plugins: [pinia, vuetify],
-        mocks: {
-          $router: {
-            push: pushStub,
-          },
-        },
-      },
-    });
-  });
-}
-
 describe('Change Request Program Year', () => {
-  beforeEach(() => {
-    cy.mockJwt();
-  });
-
-  afterEach(() => {
-    cy.clearJwt();
-  });
+  mockJwtLifecycle();
 
   it('stamps a new "Report other changes" CR with the CMS Current program year and application', () => {
     interceptCreateChangeRequest();
-    mountWithPinia(buildInitialState());
+    mountChangeNotificationDialogue(buildInitialState());
+
+    // the heading must show the same year the request will be saved with
+    cy.contains('.text-h4', `Child Care Operating Funding Program - ${CURRENT_PROGRAM_YEAR_LABEL}`);
 
     cy.contains('button', 'Next').click();
 
@@ -112,7 +92,10 @@ describe('Change Request Program Year', () => {
 
   it('falls back to the session program year when the provider has no Current-year application', () => {
     interceptCreateChangeRequest();
-    mountWithPinia(buildInitialState({ includeCurrentYearApplication: false }));
+    mountChangeNotificationDialogue(buildInitialState({ includeCurrentYearApplication: false }));
+
+    // fallback: the heading shows the session year, matching the payload below
+    cy.contains('.text-h4', `Child Care Operating Funding Program - ${SESSION_PROGRAM_YEAR_LABEL}`);
 
     cy.contains('button', 'Next').click();
 
@@ -125,7 +108,7 @@ describe('Change Request Program Year', () => {
 
   it('leaves MTFI change requests on the session program year', () => {
     interceptCreateChangeRequest();
-    mountWithPinia(buildInitialState());
+    mountChangeNotificationDialogue(buildInitialState());
 
     cy.then(() => useReportChangesStore().createChangeRequest('PARENT_FEE_CHANGE'));
 
@@ -152,7 +135,7 @@ describe('Change Request Program Year', () => {
       },
     }).as('postNewFacility');
 
-    mountWithPinia(buildInitialState({ organizationId: 'organization-1' }));
+    mountChangeNotificationDialogue(buildInitialState({ organizationId: 'organization-1' }));
 
     cy.then(() => {
       const facilityStore = useFacilityStore();

@@ -106,9 +106,6 @@ export const useFacilityStore = defineStore('facility', {
             }
           }
           if (!changeActionId) {
-            // Add-New-Facility change requests are stamped with the CMS Current program year
-            // and that year's application. That application is also what the new facility's
-            // base funding gets attached to.
             const crContext = getProgramYearForNewChangeRequest();
             const changeRequestPayload = {
               applicationId: crContext.applicationId,
@@ -160,7 +157,6 @@ export const useFacilityStore = defineStore('facility', {
             };
             reportChangesStore.addNewChangeRequestToMap(changeRequestNewFacilityModel);
             changeActionId = changeRequestResponse.data?.changeActionId;
-            // the base funding record for the new facility attaches to this application
             payload.applicationId = crContext.applicationId;
           }
           const response = await ApiService.apiAxios.post(

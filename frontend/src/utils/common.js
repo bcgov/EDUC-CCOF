@@ -22,7 +22,7 @@ import {
   PATHS,
   REJECTION_TYPES,
 } from '@/utils/constants.js';
-import { formatMonthYearToString, formatTime12to24, getDateFormatter } from '@/utils/format.js';
+import { formatFiscalYearName, formatMonthYearToString, formatTime12to24, getDateFormatter } from '@/utils/format.js';
 import { LocalDate } from '@js-joda/core';
 
 const clone = useRfdc();
@@ -586,4 +586,24 @@ export function getProgramYearForNewChangeRequest() {
     programYearId: applicationStore.programYearId,
     applicationId: applicationStore.applicationId,
   };
+}
+
+/**
+ * Program year label for the change-notification heading, derived from the SAME resolved
+ * context as getProgramYearForNewChangeRequest() (including the session fallback), so the
+ * year shown to the provider always matches the year that will be saved.
+ *
+ * @returns {string|null} formatted fiscal year name (e.g. "2026-2027")
+ */
+export function getProgramYearNameForNewChangeRequest() {
+  const { programYearId } = getProgramYearForNewChangeRequest();
+  const appStore = useAppStore();
+  const applicationStore = useApplicationStore();
+
+  const yearName =
+    applicationStore.applicationMap?.get(programYearId)?.ccofProgramYearName ??
+    appStore.programYearList?.list?.find((el) => el.programYearId === programYearId)?.name ??
+    applicationStore.programYearLabel;
+
+  return formatFiscalYearName(yearName);
 }

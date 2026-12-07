@@ -309,9 +309,6 @@ export const useReportChangesStore = defineStore('reportChanges', {
       const organizationStore = useOrganizationStore();
 
       checkSession();
-      // Callers pass string change types (the backend maps them to optionset values).
-      // Only "Report other changes" (PDF_CHANGE) is stamped with the CMS Current program
-      // year; MTFI (PARENT_FEE_CHANGE) keeps the session program year.
       const { programYearId, applicationId } =
         changeType === 'PDF_CHANGE'
           ? getProgramYearForNewChangeRequest()
