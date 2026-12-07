@@ -7,16 +7,24 @@ jest.mock('../../src/components/utils', () => ({
   getUserGuid: jest.fn(),
   buildFilterQuery: jest.fn(() => ''),
   getLabelFromValue: jest.fn(),
+  getSessionUser: jest.fn((req) => req.session.passport.user),
+  getUserName: jest.fn(() => 'provider'),
+  isIdirUser: jest.fn(() => false),
+  getHttpHeader: jest.fn(),
 }));
+jest.mock('axios');
 jest.mock('../../src/components/logger', () => ({ info: jest.fn(), error: jest.fn(), verbose: jest.fn() }));
 jest.mock('../../src/components/lookup', () => ({ getCachedLookups: jest.fn() }));
 
+const axios = require('axios');
 const { getOperation, postOperation, patchOperationWithObjectId } = require('../../src/components/utils');
 const { getCachedLookups } = require('../../src/components/lookup');
 const { canAccessProgramYear, filterByProgramYearAccess, getIsSoftLaunchContact } = require('../../src/util/softLaunch');
 const { getFundingAgreement, getFundingAgreementPDF, getLatestFundingAgreementActionStatus, updateFundingAgreement } = require('../../src/components/fundingAgreement');
+const { getUserInfo } = require('../../src/components/user');
 const { renewCCOFApplication, submitApplication, updateApplication } = require('../../src/components/application');
 
+const PY_NOT_IN_LIST = 'aaaaaaaa-0000-0000-0000-000000002024';
 const PY_2026 = 'aaaaaaaa-0000-0000-0000-000000002026';
 const PY_2027 = 'aaaaaaaa-0000-0000-0000-000000002027';
 const FA_ID = 'dddddddd-0000-0000-0000-000000000001';
@@ -77,6 +85,10 @@ describe('canAccessProgramYear / filterByProgramYearAccess', () => {
     ${standardUser}             | ${PY_2026}               | ${true}
     ${standardUser}             | ${PY_2027}               | ${false}
     ${standardUser}             | ${PY_2027.toUpperCase()} | ${false}
+    ${standardUser}             | ${PY_NOT_IN_LIST}        | ${true}
+    ${standardUser}             | ${undefined}             | ${false}
+    ${standardUser}             | ${''}                    | ${false}
+    ${standardUser}             | ${`{${PY_2027}}`}        | ${false}
     ${undefined}                | ${PY_2027}               | ${false}
     ${{ isSoftLaunch: 'true' }} | ${PY_2027}               | ${false}
   `('user=$user year=$programYearId -> $expected', async ({ user, programYearId, expected }) => {
@@ -86,6 +98,38 @@ describe('canAccessProgramYear / filterByProgramYearAccess', () => {
   it('lets everyone in once the flag is cleared (general release)', async () => {
     getCachedLookups.mockResolvedValue(lookupsWith(false));
     await expect(canAccessProgramYear(standardUser, PY_2027)).resolves.toBe(true);
+  });
+
+  it.each`
+    failure                       | mockLookups
+    ${'lookups reject'}           | ${() => getCachedLookups.mockRejectedValue(new Error('lookups down'))}
+    ${'lookups are missing'}      | ${() => getCachedLookups.mockResolvedValue(undefined)}
+    ${'there is no list'}         | ${() => getCachedLookups.mockResolvedValue({ programYear: {} })}
+    ${'the list is not an array'} | ${() => getCachedLookups.mockResolvedValue({ programYear: { list: {} } })}
+  `('throws for a standard user but still allows Soft Launch when $failure', async ({ mockLookups }) => {
+    mockLookups();
+    await expect(canAccessProgramYear(standardUser, PY_2026)).rejects.toThrow();
+    await expect(filterByProgramYearAccess(standardUser, [{ programYearId: PY_2027 }], (fa) => fa.programYearId)).rejects.toThrow();
+    await expect(canAccessProgramYear(softLaunchUser, PY_2027)).resolves.toBe(true);
+  });
+
+  it('denies a record with an invalid id without calling Dynamics', async () => {
+    await expect(canAccessProgramYear(standardUser, { entitySet: 'ccof_applications', id: 'not-a-guid' })).resolves.toBe(false);
+    expect(getOperation).not.toHaveBeenCalled();
+  });
+
+  it('denies a record that is not found or has no program year', async () => {
+    const record = { entitySet: 'ccof_applications', id: APP_ID };
+    getOperation.mockResolvedValueOnce({ _ccof_programyear_value: null });
+    await expect(canAccessProgramYear(standardUser, record)).resolves.toBe(false);
+    getOperation.mockRejectedValueOnce(new Error('API Get error'));
+    await expect(canAccessProgramYear(standardUser, record)).resolves.toBe(false);
+  });
+
+  it('uses the custom program year field in the URL and the read', async () => {
+    getOperation.mockResolvedValue({ _ccof_program_year_value: PY_2026, _ccof_programyear_value: PY_2027 });
+    await expect(canAccessProgramYear(standardUser, { entitySet: 'ccof_applicationccfris', id: APP_ID, field: '_ccof_program_year_value' })).resolves.toBe(true);
+    expect(getOperation).toHaveBeenCalledWith(`ccof_applicationccfris(${APP_ID})?$select=_ccof_program_year_value`);
   });
 
   it('only looks up the record for restricted users', async () => {
@@ -107,6 +151,16 @@ describe('canAccessProgramYear / filterByProgramYearAccess', () => {
 });
 
 describe('endpoint checks', () => {
+  it('GET /user returns a 500 to a standard user when the lookups fail', async () => {
+    axios.get.mockResolvedValue({ data: { contactid: CONTACT_ID, application: [{ ccof_ProgramYear: { ccof_name: '2027-28 FY', ccof_program_yearid: PY_2027 } }] } });
+    getOperation.mockResolvedValue({ ccof_contact_ofm_portal_role: [] });
+    getCachedLookups.mockRejectedValue(new Error('lookups down'));
+    const res = mockRes();
+    await getUserInfo(mockReq({ jwt: 'jwt', _json: {} }), res);
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.json).toHaveBeenCalledWith({ message: 'Unable to determine program year access' });
+  });
+
   describe('POST /application/renew', () => {
     it('404s a standard user renewing into the pre-release year, without creating anything', async () => {
       const res = mockRes();

@@ -135,7 +135,13 @@ async function getUserInfo(req, res) {
   // ASSUMPTION (BA): an impersonating ministry user gets the impersonated provider's Soft Launch access.
   user.isSoftLaunch = await getIsSoftLaunchContact(user.contactId);
   req.session.passport.user.isSoftLaunch = user.isSoftLaunch;
-  const programYearAccess = await getProgramYearAccess(user);
+  let programYearAccess;
+  try {
+    programYearAccess = await getProgramYearAccess(user);
+  } catch (e) {
+    log.error('Unable to determine program year access', e);
+    return res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ message: 'Unable to determine program year access' });
+  }
 
   // Get facilities for Facility Admin users
   if (isFacilityAdmin(user)) {

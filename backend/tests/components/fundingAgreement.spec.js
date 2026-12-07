@@ -13,7 +13,7 @@ jest.mock('../../src/components/logger', () => ({
   verbose: jest.fn(),
 }));
 
-jest.mock('../../src/components/lookup', () => ({ getCachedLookups: jest.fn().mockResolvedValue({}) }));
+jest.mock('../../src/components/lookup', () => ({ getCachedLookups: jest.fn().mockResolvedValue({ programYear: { list: [] } }) }));
 
 const { getOperation } = require('../../src/components/utils');
 const { getLatestFundingAgreementActionStatus } = require('../../src/components/fundingAgreement');

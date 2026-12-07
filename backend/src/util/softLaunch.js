@@ -28,10 +28,11 @@ function isSoftLaunchUser(user) {
 async function getProgramYearAccess(user) {
   const unrestricted = { restricted: false, canAccessId: () => true };
   if (isSoftLaunchUser(user)) return unrestricted;
-  const list = (await getCachedLookups())?.programYear?.list ?? [];
+  const list = (await getCachedLookups())?.programYear?.list;
+  if (!Array.isArray(list)) throw new Error('Soft Launch: program year lookups are unavailable');
   const blockedIds = new Set(list.filter((year) => year?.isPreRelease === true).map((year) => year.programYearId?.toLowerCase()));
   if (blockedIds.size === 0) return unrestricted;
-  return { restricted: true, canAccessId: (programYearId) => !programYearId || !blockedIds.has(String(programYearId).toLowerCase()) };
+  return { restricted: true, canAccessId: (programYearId) => isUuid(programYearId) && !blockedIds.has(programYearId.toLowerCase()) };
 }
 
 async function filterByProgramYearAccess(user, items, getProgramYearId) {
@@ -40,14 +41,21 @@ async function filterByProgramYearAccess(user, items, getProgramYearId) {
   return access.restricted ? items.filter((item) => access.canAccessId(getProgramYearId(item))) : items;
 }
 
+async function getRecordProgramYearId({ entitySet, id, field = '_ccof_programyear_value' }) {
+  if (!isUuid(id)) return undefined;
+  try {
+    return (await getOperation(`${entitySet}(${id})?$select=${field}`))?.[field];
+  } catch (e) {
+    // getOperation reports every failure as a 500, so "not found" can't be told apart from other errors.
+    log.error(`Soft Launch: unable to read the program year of ${entitySet}(${id}); denying access`, e);
+    return undefined;
+  }
+}
+
 async function canAccessProgramYear(user, programYearIdOrRecord) {
   const access = await getProgramYearAccess(user);
   if (!access.restricted) return true;
-  let programYearId = programYearIdOrRecord;
-  if (programYearIdOrRecord?.entitySet) {
-    const { entitySet, id } = programYearIdOrRecord;
-    programYearId = (await getOperation(`${entitySet}(${id})?$select=_ccof_programyear_value`))?._ccof_programyear_value;
-  }
+  const programYearId = programYearIdOrRecord?.entitySet ? await getRecordProgramYearId(programYearIdOrRecord) : programYearIdOrRecord;
   return access.canAccessId(programYearId);
 }
 

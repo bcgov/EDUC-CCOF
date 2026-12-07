@@ -36,7 +36,7 @@ async function renewCCOFApplication(req, res) {
   try {
     const application = req.body;
     const access = await getProgramYearAccess(req.session?.passport?.user);
-    if (access.restricted && (!application.programYearId || !access.canAccessId(application.programYearId))) {
+    if (!access.canAccessId(application.programYearId)) {
       return res.sendStatus(HttpStatus.NOT_FOUND);
     }
     const payload = {
