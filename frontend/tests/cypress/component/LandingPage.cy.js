@@ -1268,9 +1268,22 @@ describe('<LandingPage />', () => {
       cy.contains(dialogText).should('be.visible');
     });
 
+    it('should show for a New Org whose version 01 FA requires action', () => {
+      mountWithFundingAgreementStatus(APPLICATION_TYPES.NEW_ORG, { fundingAgreementOrderNumber: 1, programYearId });
+      cy.contains(dialogText).should('be.visible');
+    });
+
     it('should not show for a renewal version 00 FA after a New Org application', () => {
       mountWithFundingAgreementStatus(APPLICATION_TYPES.NEW_ORG, {
         fundingAgreementOrderNumber: 0,
+        programYearId: nextProgramYearId,
+      });
+      cy.contains(dialogText).should('not.exist');
+    });
+
+    it('should not show for a next program year FA of any version after a New Org application', () => {
+      mountWithFundingAgreementStatus(APPLICATION_TYPES.NEW_ORG, {
+        fundingAgreementOrderNumber: 1,
         programYearId: nextProgramYearId,
       });
       cy.contains(dialogText).should('not.exist');

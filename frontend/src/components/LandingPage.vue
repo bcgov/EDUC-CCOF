@@ -698,12 +698,13 @@ export default {
       }
       const latestApplicationType = this.applicationMap?.get(this.latestProgramYearId)?.applicationType;
       const isInitialFundingAgreement = Number(status.fundingAgreementOrderNumber) === 0;
-      // A version 00 FA for a later program year is the renewal FA, which is signed in the renewal application (CCFRI-8302).
+      // BA amendment (CCFRI-8226): rule A no longer requires FA version 00 - any version of the FA belonging to the
+      // latest application year shows for a NEW org (e.g. a new org's mod FA in Draft - Provider Action Required).
+      // The program year check must stay: a Draft - Provider Action Required FA for the NEXT program year (which is
+      // what enables the Renew card) is signed in the renewal application flow (CCFRI-8302), never via this dialog.
       const isForLatestApplicationYear = status.programYearId === this.latestProgramYearId;
       return (
-        (latestApplicationType === APPLICATION_TYPES.NEW_ORG &&
-          isInitialFundingAgreement &&
-          isForLatestApplicationYear) ||
+        (latestApplicationType === APPLICATION_TYPES.NEW_ORG && isForLatestApplicationYear) ||
         (latestApplicationType === APPLICATION_TYPES.RENEWAL && !isInitialFundingAgreement)
       );
     },
