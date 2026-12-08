@@ -22,7 +22,7 @@ import {
   PATHS,
   REJECTION_TYPES,
 } from '@/utils/constants.js';
-import { formatMonthYearToString, formatTime12to24, getDateFormatter } from '@/utils/format.js';
+import { formatFiscalYearName, formatMonthYearToString, formatTime12to24, getDateFormatter } from '@/utils/format.js';
 import { LocalDate } from '@js-joda/core';
 
 const clone = useRfdc();
@@ -544,4 +544,66 @@ export function getDefaultReportingProgramYear() {
   }
   const latestProgramYearId = applicationStore.latestProgramYearId;
   return appStore.programYearList.list?.find((year) => year.programYearId === latestProgramYearId);
+}
+
+/**
+ * Resolves the Program Year + Application that a NEW Change Request must be stamped with.
+ *
+ * Change Requests ("Report other changes" / PDF_CHANGE) and Add-New-Facility Change Requests
+ * (NEW_FACILITY) are assigned the program year that is CURRENT in CMS, not the session's
+ * "latest" program year. The session year is driven by latestProgramYearId, which prefers
+ * FUTURE over CURRENT, so once a provider has submitted their renewal every new change
+ * request would otherwise be stamped with the future fiscal year.
+ *
+ * The linked Application moves with the Program Year, because the new facility's base
+ * funding is attached to that application.
+ *
+ * MTFI (PARENT_FEE_CHANGE) and Closure change requests are NOT affected by this rule.
+ *
+ * Falls back to the session's program year/application when the provider has no application
+ * for the Current program year.
+ *
+ * @returns {{ programYearId: string|null, applicationId: string|null }}
+ */
+export function getProgramYearForNewChangeRequest() {
+  const appStore = useAppStore();
+  const applicationStore = useApplicationStore();
+
+  const currentProgramYear = appStore.currentProgramYear;
+  const currentYearApplication = currentProgramYear
+    ? applicationStore.applicationMap.get(currentProgramYear.programYearId)
+    : undefined;
+
+  if (currentProgramYear?.programYearId && currentYearApplication?.applicationId) {
+    return {
+      programYearId: currentProgramYear.programYearId,
+      applicationId: currentYearApplication.applicationId,
+    };
+  }
+
+  // Fallback - no Current program year, or no application for it: keep existing behaviour
+  return {
+    programYearId: applicationStore.programYearId,
+    applicationId: applicationStore.applicationId,
+  };
+}
+
+/**
+ * Program year label for the change-notification heading, derived from the SAME resolved
+ * context as getProgramYearForNewChangeRequest() (including the session fallback), so the
+ * year shown to the provider always matches the year that will be saved.
+ *
+ * @returns {string|null} formatted fiscal year name (e.g. "2026-2027")
+ */
+export function getProgramYearNameForNewChangeRequest() {
+  const { programYearId } = getProgramYearForNewChangeRequest();
+  const appStore = useAppStore();
+  const applicationStore = useApplicationStore();
+
+  const yearName =
+    applicationStore.applicationMap?.get(programYearId)?.ccofProgramYearName ??
+    appStore.programYearList?.list?.find((el) => el.programYearId === programYearId)?.name ??
+    applicationStore.programYearLabel;
+
+  return formatFiscalYearName(yearName);
 }

@@ -320,6 +320,7 @@ export const useNavBarStore = defineStore('navBar', {
       const appStore = useAppStore();
 
       const changeRequest = await reportChangesStore.getChangeRequest(changeRequestId);
+      let facilityListRestored = false;
 
       if (changeRequest?.programYearId) {
         applicationStore.setProgramYearId(changeRequest?.programYearId);
@@ -329,6 +330,14 @@ export const useNavBarStore = defineStore('navBar', {
         const applicationForChangeRequest = applicationStore?.applicationMap?.get(changeRequest.programYearId);
         applicationStore.setApplicationId(applicationForChangeRequest?.applicationId);
         applicationStore.setApplicationTemplateVersion(applicationForChangeRequest?.applicationTemplateVersion);
+        // The session may have been restored against a different (e.g. FUTURE) application,
+        // so re-align the facility list with the change request's application. Without this,
+        // a facility added through a NEW_FACILITY CR disappears from navigation after a
+        // refresh because it is missing from the session application's facility list.
+        if (applicationForChangeRequest?.facilityList) {
+          this.setUserProfileList(applicationForChangeRequest.facilityList);
+          facilityListRestored = true;
+        }
       }
       const changeNotificationAction = changeRequest?.changeActions?.find(
         (item) => item.changeType === CHANGE_REQUEST_TYPES.PDF_CHANGE,
@@ -337,6 +346,10 @@ export const useNavBarStore = defineStore('navBar', {
         await reportChangesStore.loadChangeRequestDocs(changeNotificationAction.changeActionId);
       }
       this.addChangeRequestToStore({ changeRequestId: changeRequestId, changeRequestModel: changeRequest });
+      // Refresh after the change request is in the store so filterNavBar can resolve it.
+      if (facilityListRestored) {
+        this.refreshNavBarList();
+      }
     },
     async reloadChangeRequest(changeRequestId) {
       this.removeChangeRequest(changeRequestId);

@@ -1,12 +1,13 @@
-import { StatusCodes } from 'http-status-codes';
-
-import ChangeNotificationDialogue from '@/components/requestChanges/ChangeNotificationDialogue.vue';
-import vuetify from '@/plugins/vuetify';
-import { ApiRoutes, CHANGE_TYPES, PATHS, changeUrlGuid } from '@/utils/constants.js';
+import { CHANGE_TYPES, PATHS, changeUrlGuid } from '@/utils/constants.js';
+import {
+  CHANGE_ACTION_ID,
+  CHANGE_REQUEST_ID,
+  interceptCreateChangeRequest,
+  mockJwtLifecycle,
+  mountChangeNotificationDialogue,
+} from './changeRequestTestHelpers.js';
 
 const ORGANIZATION_NAME = 'TEST_ORG_NAME';
-const CHANGE_REQUEST_ID = '000';
-const CHANGE_ACTION_ID = '111';
 
 const createAuthStore = (extras) => {
   return {
@@ -19,40 +20,11 @@ const createAuthStore = (extras) => {
   };
 };
 
-function interceptAPI() {
-  cy.intercept('POST', `${ApiRoutes.CHANGE_REQUEST_DOCUMENTS}`, {
-    statusCode: StatusCodes.OK,
-    payload: [],
-    body: { changeRequestId: CHANGE_REQUEST_ID, changeActionId: CHANGE_ACTION_ID },
-  }).as('postChangeRequest');
-}
-
-function mountWithPinia(initialState = {}) {
-  cy.setupPinia({ initialState, stubActions: false }).then((pinia) => {
-    const pushStub = cy.stub().as('routerPush');
-    cy.mount(ChangeNotificationDialogue, {
-      global: {
-        plugins: [pinia, vuetify],
-        mocks: {
-          $router: {
-            push: pushStub,
-          },
-        },
-      },
-    });
-  });
-}
-
 describe('<ChangeNotificationDialogue />', () => {
-  beforeEach(() => {
-    cy.mockJwt();
-  });
+  mockJwtLifecycle();
 
-  afterEach(() => {
-    cy.clearJwt();
-  });
   it('should render default component content', () => {
-    mountWithPinia({
+    mountChangeNotificationDialogue({
       ...createAuthStore(),
     });
 
@@ -62,7 +34,7 @@ describe('<ChangeNotificationDialogue />', () => {
   });
 
   it('should render link to CCOF website', () => {
-    mountWithPinia({
+    mountChangeNotificationDialogue({
       ...createAuthStore(),
     });
 
@@ -74,16 +46,17 @@ describe('<ChangeNotificationDialogue />', () => {
   });
 
   it('should render change dialog content', () => {
-    mountWithPinia({
+    mountChangeNotificationDialogue({
       ...createAuthStore(),
     });
+
     cy.contains('li', 'Preschool age programs');
     cy.contains('li', 'School age programs');
   });
 
   it('should render `Next` button', () => {
-    interceptAPI();
-    mountWithPinia({
+    interceptCreateChangeRequest();
+    mountChangeNotificationDialogue({
       ...createAuthStore(),
     });
 
@@ -101,7 +74,7 @@ describe('<ChangeNotificationDialogue />', () => {
   });
 
   it('should render `Back` button', () => {
-    mountWithPinia({
+    mountChangeNotificationDialogue({
       ...createAuthStore(),
     });
 

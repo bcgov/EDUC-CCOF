@@ -31,10 +31,10 @@
 import { mapActions, mapState } from 'pinia';
 import { useAuthStore } from '@/store/auth.js';
 import { useOrganizationStore } from '@/store/ccof/organization.js';
-import { useApplicationStore } from '@/store/application.js';
 import { useReportChangesStore } from '@/store/reportChanges.js';
 
 import { PATHS, CHANGE_TYPES, changeUrlGuid } from '@/utils/constants.js';
+import { getProgramYearNameForNewChangeRequest } from '@/utils/common.js';
 import NavButton from '@/components/util/NavButton.vue';
 import { ORGANIZATION_PROVIDER_TYPES } from '@/utils/constants.js';
 import alertMixin from '@/mixins/alertMixin.js';
@@ -52,7 +52,11 @@ export default {
   computed: {
     ...mapState(useAuthStore, ['userInfo']),
     ...mapState(useOrganizationStore, ['organizationProviderType']),
-    ...mapState(useApplicationStore, ['formattedProgramYear']),
+    // Derived from the same resolved year as the change-request payload (incl. the
+    // session fallback) so the displayed year always matches the year that gets saved.
+    formattedProgramYear() {
+      return getProgramYearNameForNewChangeRequest();
+    },
   },
   created() {
     this.ORGANIZATION_PROVIDER_TYPES = ORGANIZATION_PROVIDER_TYPES;
