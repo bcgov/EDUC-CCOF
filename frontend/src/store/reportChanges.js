@@ -5,7 +5,7 @@ import ApiService from '@/common/apiService.js';
 import { useApplicationStore } from '@/store/application.js';
 import { useOrganizationStore } from '@/store/ccof/organization.js';
 import { useNavBarStore } from '@/store/navBar.js';
-import { getProgramYearForNewChangeRequest, isAnyChangeRequestActive } from '@/utils/common.js';
+import { getProgramYearForNewChangeRequest } from '@/utils/common.js';
 import { ApiRoutes, CHANGE_REQUEST_TYPES, CHANGE_TYPES, DOCUMENT_TYPES } from '@/utils/constants.js';
 import { checkSession } from '@/utils/session.js';
 
@@ -77,9 +77,6 @@ export const useReportChangesStore = defineStore('reportChanges', {
       return state.changeRequestMap
         .get(useNavBarStore().changeRequestId)
         ?.changeActions?.find((el) => el.changeType == CHANGE_REQUEST_TYPES.PDF_CHANGE)?.changeActionId;
-    },
-    hasActiveChangeRequest: (state) => {
-      return isAnyChangeRequestActive(state.changeRequestStore);
     },
   },
   actions: {

@@ -7,12 +7,6 @@
         :organization-name="userInfo.organizationName"
       />
 
-      <!-- Do not allow PCF to be submitted if CR is active -->
-      <ApplicationChangeRequestInProgressAlert
-        v-if="hasActiveChangeRequest && !isChangeRequest"
-        :loading="isApplicationProcessing"
-        class="my-8"
-      />
       <!-- Do not allow CR New Fac to be submitted if PCF is unlocked -->
       <v-card v-if="isSomeApplicationUnlocked && isChangeRequest" elevation="4" class="my-8">
         <v-card-title class="rounded-t-lg py-3 noticeAlert">
@@ -24,7 +18,7 @@
         </p>
       </v-card>
 
-      <div v-if="!hasActiveChangeRequest" class="text-center text-h5 text-primary">
+      <div class="text-center text-h5 text-primary">
         To submit your application, review this summary of your information and scroll down to sign the declaration.
       </div>
       <v-card v-if="!isApplicationFormComplete && !isApplicationProcessing" elevation="4" class="my-8">
@@ -207,7 +201,6 @@ import ApplicationDeclarationTextV1 from '@/components/applicationDeclarationTex
 import ApplicationDeclarationTextV2 from '@/components/applicationDeclarationTextVersions/ApplicationDeclarationTextV2.vue';
 import AppButton from '@/components/guiComponents/AppButton.vue';
 import AppDialog from '@/components/guiComponents/AppDialog.vue';
-import ApplicationChangeRequestInProgressAlert from '@/components/util/ApplicationChangeRequestInProgressAlert.vue';
 import ApplicationPCFHeader from '@/components/util/ApplicationPCFHeader.vue';
 import FacilityInformationSummaryCard from '@/components/util/FacilityInformationSummaryCard.vue';
 import FacilityInformationSummaryDialog from '@/components/util/FacilityInformationSummaryDialog.vue';
@@ -239,7 +232,6 @@ export default {
   components: {
     AppButton,
     AppDialog,
-    ApplicationChangeRequestInProgressAlert,
     ApplicationDeclarationTextV1,
     ApplicationDeclarationTextV2,
     ApplicationPCFHeader,
@@ -285,7 +277,7 @@ export default {
     ...mapState(useAuthStore, ['isMinistryUser', 'userInfo']),
     ...mapState(useCcfriAppStore, ['approvableFeeSchedules']),
     ...mapState(useNavBarStore, ['changeRequestId', 'isChangeRequest', 'navBarList', 'previousPath']),
-    ...mapState(useReportChangesStore, ['hasActiveChangeRequest', 'isChangeNotificationFormComplete']),
+    ...mapState(useReportChangesStore, ['isChangeNotificationFormComplete']),
     ...mapState(useSummaryDeclarationStore, ['declarationModel', 'facilities', 'summaryModel']),
     languageYearLabel() {
       return this.getLanguageYearLabel;
@@ -392,7 +384,6 @@ export default {
     isSubmitDisabled() {
       return (
         this.isReadOnly ||
-        (!this.isChangeRequest && this.hasActiveChangeRequest) ||
         !this.model.agreeConsentCertify ||
         !this.model.orgContactName ||
         !this.isApplicationFormComplete

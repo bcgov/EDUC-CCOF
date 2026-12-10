@@ -3,11 +3,6 @@
     <v-container fluid class="px-lg-16">
       <v-form ref="form" v-model="isValidForm">
         <ApplicationPCFHeader :program-year="formattedProgramYear" />
-        <ApplicationChangeRequestInProgressAlert
-          v-if="hasActiveChangeRequest"
-          :loading="isApplicationProcessing"
-          class="my-8"
-        />
         <v-card class="my-8 pa-8 pb-4">
           <p>Has your banking information changed?</p>
           <v-radio-group v-model="hasBankingInfoChanged" inline :disabled="readonly" :rules="rules.required">
@@ -61,7 +56,6 @@
 </template>
 <script>
 import { mapActions, mapState } from 'pinia';
-import ApplicationChangeRequestInProgressAlert from '@/components/util/ApplicationChangeRequestInProgressAlert.vue';
 import ApplicationPCFHeader from '@/components/util/ApplicationPCFHeader.vue';
 import NavButton from '@/components/util/NavButton.vue';
 import alertMixin from '@/mixins/alertMixin.js';
@@ -74,7 +68,7 @@ import { PATHS, YES_NO_VALUES } from '@/utils/constants.js';
 import rules from '@/utils/rules.js';
 
 export default {
-  components: { ApplicationChangeRequestInProgressAlert, ApplicationPCFHeader, NavButton },
+  components: { ApplicationPCFHeader, NavButton },
   mixins: [alertMixin, permissionsMixin],
   async beforeRouteLeave(_to, _from, next) {
     await this.save(false);
@@ -96,16 +90,11 @@ export default {
       'unlockRenewal',
     ]),
     ...mapState(useNavBarStore, ['nextPath']),
-    ...mapState(useReportChangesStore, ['hasActiveChangeRequest']),
     readonly() {
-      return (this.isApplicationSubmitted && !this.unlockRenewal) || this.hasActiveChangeRequest;
+      return this.isApplicationSubmitted && !this.unlockRenewal;
     },
     isNextDisabled() {
-      return (
-        (this.hasActiveChangeRequest && !this.isApplicationSubmitted) ||
-        !this.isValidForm ||
-        this.hasBankingInfoChanged === YES_NO_VALUES.YES
-      );
+      return !this.isValidForm || this.hasBankingInfoChanged === YES_NO_VALUES.YES;
     },
   },
   async created() {
