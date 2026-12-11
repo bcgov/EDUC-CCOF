@@ -63,7 +63,7 @@ describe('<SummaryDeclaration />', () => {
   });
 
   context('Change Request Notice Card', () => {
-    it('should render the change request notice card when a change request is active', () => {
+    it('should not render the change request notice card when a change request is active', () => {
       const curProgramYearName = 'ProgramYearListName';
       const programYearLabel = '2024-2025';
       mountWithPinia({
@@ -102,12 +102,14 @@ describe('<SummaryDeclaration />', () => {
           currentUrl: '',
         },
       });
-      cy.contains(`You have a change request for the ${programYearLabel} funding term still in progress.`);
+      cy.contains(`You have a change request for the ${programYearLabel} funding term still in progress.`).should(
+        'not.exist',
+      );
       cy.contains(
         `The ${programYearLabel} Program Confirmation Form cannot be submitted until the change is complete.`,
-      );
-      cy.contains('button', 'View My Changes').click();
-      cy.get('@routerPush').should('have.been.calledWith', PATHS.ROOT.CHANGE_LANDING + '#change-request-history');
+      ).should('not.exist');
+      cy.contains('button', 'View My Changes').should('not.exist');
+      cy.get('@routerPush').should('not.have.been.calledWith', PATHS.ROOT.CHANGE_LANDING + '#change-request-history');
     });
 
     it('should not render the change request notice card', () => {
