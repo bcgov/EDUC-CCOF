@@ -35,35 +35,8 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5a #v4.3.1
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 #v4.4.0
         with:
-          node-version: '20.16.x'
+          node-version: '22.24.x'
       - run: npm ci
       - run: npm run lint
         env:
           NODE_ENV: 'test'
-
-  # TODO: Uncomment after project is set up in sonar
-  # sonarcloud:
-  #   name: Build (Sonar Cloud)
-  #   runs-on: ubuntu-24.04
-  #   steps:
-  #     - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5a #v4.3.1
-  #       with:
-  #         # Disabling shallow clone is recommended for improving relevancy of reporting
-  #         fetch-depth: 0
-  #     - uses: actions/setup-node@3235b876344d2a9aa001b8d1453c930bba69e610 #v3.9.1
-  #       with:
-  #         node-version: '14.x'
-  #     - name: SonarCloud Scan
-  #       uses: sonarsource/sonarcloud-github-action@master
-  #       env:
-  #         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-  #         SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-  #with:
-  #args: >
-  #-Dsonar.exclusions=**/test/**,.github/**/*,*.md
-  #-Dsonar.organization=bcgov-sonarcloud
-  #-Dsonar.javascript.lcov.reportPaths=backend/coverage/lcov.info
-  #-Dsonar.project.monorepo.enabled=true
-  #-Dsonar.projectKey=${{ github.event.repository.name }}
-  #-Dsonar.sources=backend
-  #-Dsonar.tests=backend/tests
