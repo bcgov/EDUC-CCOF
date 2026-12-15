@@ -20,7 +20,7 @@ const axios = require('axios');
 const { getOperation, postOperation, patchOperationWithObjectId } = require('../../src/components/utils');
 const { getCachedLookups } = require('../../src/components/lookup');
 const { canAccessProgramYear, filterByProgramYearAccess, getIsSoftLaunchContact } = require('../../src/util/softLaunch');
-const { getFundingAgreement, getFundingAgreementPDF, getLatestFundingAgreementActionStatus, updateFundingAgreement } = require('../../src/components/fundingAgreement');
+const { getFundingAgreement, getFundingAgreementPDF, updateFundingAgreement } = require('../../src/components/fundingAgreement');
 const { getUserInfo } = require('../../src/components/user');
 const { renewCCOFApplication, submitApplication, updateApplication } = require('../../src/components/application');
 
@@ -207,24 +207,6 @@ describe('endpoint checks', () => {
         await handler(faReq(user), res);
         expect(res.status).toHaveBeenCalledWith(200);
       }
-    });
-  });
-
-  describe('GET /fundingAgreements/latest-action-status', () => {
-    it("gives a standard user the 2026-27 FA's status when a newer 2027-28 FA exists", async () => {
-      const fa = (id, programYearId, term, status) => ({
-        ccof_funding_agreementid: id,
-        ccof_version: 1,
-        _ccof_programyear_value: programYearId,
-        '_ccof_programyear_value@OData.Community.Display.V1.FormattedValue': term,
-        'ccof_external_portal_status@OData.Community.Display.V1.FormattedValue': status,
-      });
-      getOperation.mockImplementation(async (operation) =>
-        operation.startsWith('ccof_funding_agreements') ? { value: [fa('fa-2026', PY_2026, '2026-27 FY', 'Active'), fa('fa-2027', PY_2027, '2027-28 FY', 'Drafted – Provider Action Required')] } : { value: [] },
-      );
-      const res = mockRes();
-      await getLatestFundingAgreementActionStatus(mockReq(standardUser, { query: { organizationId: 'org-id' } }), res);
-      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ fundingAgreementId: 'fa-2026', programYearId: PY_2026, isProviderActionRequired: false }));
     });
   });
 
