@@ -1,6 +1,7 @@
 import RFILanding from '@/components/RFI/RFILanding.vue';
 import vuetify from '@/plugins/vuetify';
 import { useAppStore } from '@/store/app.js';
+import { useNavBarStore } from '@/store/navBar.js';
 import { ApiRoutes, APPLICATION_STATUSES, DOCUMENT_TYPES } from '@/utils/constants.js';
 
 const applicationId = 'application-1';
@@ -305,6 +306,63 @@ describe('<RFILanding /> document handling', () => {
         expect(vm.rfiDocuments[DOCUMENT_TYPES.RFI_DCSWI].map((d) => d.id)).to.deep.equal(['row-late']);
         expect(vm.rfiDocuments[DOCUMENT_TYPES.RFI_DCSWI][0].file.name).to.equal('late.pdf');
       });
+      cy.get('@uploadDocument.all').should('have.length', 1);
+    });
+  });
+
+  it('should run only one save at a time when several saves are requested', () => {
+    interceptDocuments([]);
+    cy.intercept('POST', ApiRoutes.SUPPORTING_DOCUMENT_UPLOAD, { statusCode: 200, delay: 500 }).as('uploadDocument');
+    mountRFILanding().then((vm) => {
+      cy.wait('@getDocuments');
+      cy.then(() => {
+        addFileRow(vm, DOCUMENT_TYPES.RFI_EC, 'row-ec', pdfFile('ec.pdf'));
+        return Promise.all([vm.save(false), vm.save(false), vm.save(false)]);
+      });
+      cy.get('@uploadDocument.all').should('have.length', 1);
+      cy.then(() => expect(vm.savePromise).to.equal(null));
+    });
+  });
+
+  it('should upload every queued file to the facility the save started on', () => {
+    interceptDocuments([]);
+    cy.intercept('POST', ApiRoutes.SUPPORTING_DOCUMENT_UPLOAD, { statusCode: 200, delay: 500 }).as('uploadDocument');
+    mountRFILanding().then((vm) => {
+      let savePromise;
+      cy.wait('@getDocuments');
+      cy.then(() => {
+        ['a', 'b', 'c', 'd', 'e'].forEach((name) =>
+          addFileRow(vm, DOCUMENT_TYPES.RFI_EC, `row-${name}`, pdfFile(`${name}.pdf`)),
+        );
+        savePromise = vm.save(false);
+      });
+      cy.wait(100);
+      cy.then(() => {
+        useNavBarStore().navBarList[0].facilityId = 'facility-2';
+      });
+      cy.then(() => savePromise);
+      cy.get('@uploadDocument.all').then((calls) => {
+        expect(calls).to.have.length(5);
+        calls.forEach((call) => expect(call.request.body[0].ccof_facility).to.equal(facilityId));
+      });
+    });
+  });
+
+  it('should wait for a running save before switching to another facility', () => {
+    interceptDocuments([]);
+    cy.intercept('POST', ApiRoutes.SUPPORTING_DOCUMENT_UPLOAD, { statusCode: 200, delay: 500 }).as('uploadDocument');
+    mountRFILanding().then((vm) => {
+      const next = cy.stub().as('next');
+      let guardPromise;
+      cy.wait('@getDocuments');
+      cy.then(() => {
+        addFileRow(vm, DOCUMENT_TYPES.RFI_EC, 'row-ec', pdfFile('ec.pdf'));
+        vm.save(false);
+        guardPromise = RFILanding.beforeRouteUpdate.call(vm, {}, {}, next);
+      });
+      cy.get('@next').should('not.have.been.called');
+      cy.then(() => guardPromise);
+      cy.get('@next').should('have.been.calledOnce');
       cy.get('@uploadDocument.all').should('have.length', 1);
     });
   });

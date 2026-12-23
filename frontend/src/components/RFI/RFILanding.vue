@@ -1437,10 +1437,14 @@ export default {
   async beforeRouteLeave(_to, _from, next) {
     const rfiAppStore = useRfiAppStore();
     rfiAppStore.setRfiModel(this.model);
+    await this.save(false);
+    next();
+  },
+  // Switching facility reuses this component: let a running save finish so its documents stay with this facility.
+  async beforeRouteUpdate(_to, _from, next) {
     if (this.savePromise) {
       await this.savePromise;
     }
-    await this.save(false);
     next();
   },
   data() {
@@ -1635,11 +1639,21 @@ export default {
       this.$router.push(this.previousPath);
     },
     async save(showNotification) {
-      this.savePromise = this.saveRfiAndDocuments(showNotification);
-      try {
+      if (this.savePromise) {
         await this.savePromise;
+      }
+      // Another caller waiting on the same save may already have started the follow-up save.
+      if (this.savePromise) {
+        return this.savePromise;
+      }
+      const savePromise = this.saveRfiAndDocuments(showNotification);
+      this.savePromise = savePromise;
+      try {
+        await savePromise;
       } finally {
-        this.savePromise = null;
+        if (this.savePromise === savePromise) {
+          this.savePromise = null;
+        }
       }
     },
     async saveRfiAndDocuments(showNotification) {
@@ -1768,10 +1782,15 @@ export default {
       const invalidDocuments = newDocuments.filter((document) => !document.isValidFile);
       const validDocuments = newDocuments.filter((document) => document.isValidFile);
 
+      const uploadContext = {
+        applicationId: this.applicationId,
+        facilityId: this.currentFacility?.facilityId,
+        isMtfi: this.changeType === CHANGE_TYPES.MTFI,
+      };
       const uploadResults = await allSettledWithConcurrency(
         validDocuments,
         MAX_CONCURRENT_DOCUMENT_REQUESTS,
-        (document) => this.uploadRFIDocument(document),
+        (document) => this.uploadRFIDocument(document, uploadContext),
       );
       const uploadedDocuments = validDocuments.filter(
         (_document, index) => uploadResults[index].status === 'fulfilled',
@@ -1806,15 +1825,12 @@ export default {
       }
       return result;
     },
-    async uploadRFIDocument(document) {
+    async uploadRFIDocument(document, { applicationId, facilityId, isMtfi }) {
       const convertedFile = await readFile(document.file);
-      const filename =
-        this.changeType === CHANGE_TYPES.MTFI
-          ? getFileNameWithMaxNameLength(`MTFI_${document.file.name}`)
-          : convertedFile.filename;
+      const filename = isMtfi ? getFileNameWithMaxNameLength(`MTFI_${document.file.name}`) : convertedFile.filename;
       const payload = {
-        ccof_applicationid: this.applicationId,
-        ccof_facility: this.currentFacility?.facilityId,
+        ccof_applicationid: applicationId,
+        ccof_facility: facilityId,
         subject: document.documentType,
         filename,
         filesize: convertedFile.filesize,
