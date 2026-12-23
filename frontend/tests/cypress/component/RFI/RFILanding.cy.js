@@ -36,15 +36,21 @@ const savedDocuments = [
   },
 ];
 
-function buildInitialState({ applicationOverrides = {}, facilityOverrides = {}, navBarOverrides = {} } = {}) {
-  const rfi = {
-    expansionList: [],
-    wageList: [],
-    fundingList: [],
-    expenseList: [],
-    indigenousExpenseList: [],
-    inclusionExpenseList: [],
-  };
+const emptyRfi = {
+  expansionList: [],
+  wageList: [],
+  fundingList: [],
+  expenseList: [],
+  indigenousExpenseList: [],
+  inclusionExpenseList: [],
+};
+
+function buildInitialState({
+  applicationOverrides = {},
+  facilityOverrides = {},
+  navBarOverrides = {},
+  rfi = emptyRfi,
+} = {}) {
   return {
     app: { programYearList: { list: [{ programYearId }] } },
     application: {
@@ -57,11 +63,15 @@ function buildInitialState({ applicationOverrides = {}, facilityOverrides = {}, 
       navBarList: [{ ccfriApplicationId, facilityId, facilityName: 'Facility', ...facilityOverrides }],
       ...navBarOverrides,
     },
-    rfiApp: { rfiStore: { [ccfriApplicationId]: rfi }, rfiModel: rfi, loadedModel: rfi },
+    rfiApp: {
+      rfiStore: { [ccfriApplicationId]: structuredClone(rfi) },
+      rfiModel: structuredClone(rfi),
+      loadedModel: structuredClone(rfi),
+    },
   };
 }
 
-function interceptDocuments(documents = savedDocuments, rfi = {}) {
+function interceptDocuments(documents = savedDocuments, rfi = emptyRfi) {
   cy.intercept('GET', `${ApiRoutes.APPLICATION_RFI}/${ccfriApplicationId}/rfi`, { statusCode: 200, body: rfi });
   cy.intercept('POST', `${ApiRoutes.APPLICATION_RFI}/${ccfriApplicationId}/rfi`, {
     statusCode: 200,
@@ -264,7 +274,7 @@ describe('<RFILanding /> document handling', () => {
       underservedPop: 0,
     };
     interceptDocuments([], answeredNo);
-    mountRFILanding().then((vm) => {
+    mountRFILanding(buildInitialState({ rfi: answeredNo })).then((vm) => {
       cy.wait('@getDocuments');
       cy.then(() => vm.$refs.form.validate());
       cy.wrap(vm).its('isFormComplete').should('equal', true);
@@ -275,6 +285,49 @@ describe('<RFILanding /> document handling', () => {
       });
       cy.then(() => vm.$refs.form.validate());
       cy.wrap(vm).its('isFormComplete').should('equal', true);
+    });
+  });
+
+  it('should keep a document row added while a save is in progress', () => {
+    interceptDocuments([]);
+    cy.intercept('POST', ApiRoutes.SUPPORTING_DOCUMENT_UPLOAD, { statusCode: 200, delay: 1000 }).as('uploadDocument');
+    mountRFILanding().then((vm) => {
+      let savePromise;
+      cy.wait('@getDocuments');
+      cy.then(() => {
+        addFileRow(vm, DOCUMENT_TYPES.RFI_EC, 'row-first', pdfFile('first.pdf'));
+        savePromise = vm.save(false);
+      });
+      cy.wait(200);
+      cy.then(() => addFileRow(vm, DOCUMENT_TYPES.RFI_DCSWI, 'row-late', pdfFile('late.pdf')));
+      cy.then(() => savePromise);
+      cy.then(() => {
+        expect(vm.rfiDocuments[DOCUMENT_TYPES.RFI_DCSWI].map((d) => d.id)).to.deep.equal(['row-late']);
+        expect(vm.rfiDocuments[DOCUMENT_TYPES.RFI_DCSWI][0].file.name).to.equal('late.pdf');
+      });
+      cy.get('@uploadDocument.all').should('have.length', 1);
+    });
+  });
+
+  it('should warn and not upload again when the document list cannot be refreshed after an upload', () => {
+    interceptDocuments([]);
+    cy.intercept('POST', ApiRoutes.SUPPORTING_DOCUMENT_UPLOAD, { statusCode: 200 }).as('uploadDocument');
+    mountRFILanding().then((vm) => {
+      cy.wait('@getDocuments');
+      cy.intercept('GET', `${ApiRoutes.SUPPORTING_DOCUMENT_UPLOAD}/${applicationId}`, { statusCode: 500 });
+      cy.then(() => {
+        addFileRow(vm, DOCUMENT_TYPES.RFI_EC, 'row-ec', pdfFile('ec.pdf'));
+        return vm.save(true);
+      });
+      cy.then(() => {
+        const appStore = useAppStore();
+        expect(appStore.addAlertNotification).to.have.been.calledWithMatch({
+          text: 'Request for Information has been saved, but the document list could not be refreshed. Please reload the page.',
+        });
+        expect(vm.rfiDocuments[DOCUMENT_TYPES.RFI_EC][0].uploaded).to.equal(true);
+        return vm.save(false);
+      });
+      cy.get('@uploadDocument.all').should('have.length', 1);
     });
   });
 });

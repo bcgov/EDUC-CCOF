@@ -22,14 +22,22 @@
     >
       <template #top>
         <v-col flex>
-          <AppButton v-if="!isLocked" id="add-new-file" :primary="false" size="large" class="mb-2" @click="addNew">
+          <AppButton
+            v-if="!isLocked"
+            id="add-new-file"
+            :primary="false"
+            size="large"
+            class="mb-2"
+            :disabled="disabled"
+            @click="addNew"
+          >
             Add File
           </AppButton>
         </v-col>
       </template>
       <template #item.document="{ item }">
-        <div v-if="item.annotationid" class="saved-document-name">
-          <span> {{ item.filename }} </span>
+        <div v-if="isSaved(item)" class="saved-document-name">
+          <span> {{ item.filename ?? item.file?.name }} </span>
         </div>
         <v-file-input
           v-else
@@ -41,13 +49,13 @@
           :clearable="false"
           class="mt-4"
           :accept="FILE_TYPES_ACCEPT"
-          :disabled="isLocked"
+          :disabled="isLocked || disabled"
           placeholder="Select your file (Optional)"
           @update:model-value="selectFile(item, $event)"
         />
       </template>
       <template #item.description="{ item }">
-        <div v-if="item.annotationid">
+        <div v-if="isSaved(item)">
           <span> {{ item.description }} </span>
         </div>
         <v-text-field
@@ -58,12 +66,20 @@
           :rules="[rules.maxLength(255)]"
           maxlength="255"
           class="mt-4"
-          :disabled="isLocked"
+          :disabled="isLocked || disabled"
           @update:model-value="updateDescription(item, $event)"
         />
       </template>
       <template #item.actions="{ item }">
-        <v-icon v-if="!isLocked" size="small" class="delete-document" @click="deleteItem(item)"> mdi-delete </v-icon>
+        <v-icon
+          v-if="!isLocked && !item.uploaded"
+          size="small"
+          class="delete-document"
+          :disabled="disabled"
+          @click="deleteItem(item)"
+        >
+          mdi-delete
+        </v-icon>
       </template>
     </v-data-table>
   </v-form>
@@ -96,6 +112,10 @@ export default {
     rFIDocuments: {
       type: Array,
       required: true,
+    },
+    disabled: {
+      type: Boolean,
+      default: false,
     },
   },
   emits: ['addRFIRow', 'updateRFIDocument', 'deleteRFIDocument'],
@@ -134,6 +154,10 @@ export default {
     this.fileRules = rules.fileRules.filter((rule) => rule(null) === true);
   },
   methods: {
+    // Uploaded rows are already in CMS but have no annotationid until the document list is reloaded.
+    isSaved(item) {
+      return !!item.annotationid || !!item.uploaded;
+    },
     selectFile(item, value) {
       const file = Array.isArray(value) ? value[0] : value;
       this.$emit('updateRFIDocument', {

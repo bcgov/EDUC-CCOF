@@ -188,6 +188,7 @@
               :current-facility="currentFacility"
               :r-f-i-type="DOCUMENT_TYPES.RFI_EC"
               :r-f-i-documents="rfiDocuments[DOCUMENT_TYPES.RFI_EC]"
+              :disabled="processing"
               @delete-r-f-i-document="deleteRFIDocument"
               @add-r-f-i-row="addRFIDocumentRow"
               @update-r-f-i-document="updateRFIDocument"
@@ -650,6 +651,7 @@
                 :current-facility="currentFacility"
                 :r-f-i-type="DOCUMENT_TYPES.RFI_DCSWI"
                 :r-f-i-documents="rfiDocuments[DOCUMENT_TYPES.RFI_DCSWI]"
+                :disabled="processing"
                 @add-r-f-i-row="addRFIDocumentRow"
                 @delete-r-f-i-document="deleteRFIDocument"
                 @update-r-f-i-document="updateRFIDocument"
@@ -844,6 +846,7 @@
               :current-facility="currentFacility"
               :r-f-i-type="DOCUMENT_TYPES.RFI_PSE"
               :r-f-i-documents="rfiDocuments[DOCUMENT_TYPES.RFI_PSE]"
+              :disabled="processing"
               @delete-r-f-i-document="deleteRFIDocument"
               @add-r-f-i-row="addRFIDocumentRow"
               @update-r-f-i-document="updateRFIDocument"
@@ -1014,6 +1017,7 @@
               :current-facility="currentFacility"
               :r-f-i-type="DOCUMENT_TYPES.RFI_PSEIC"
               :r-f-i-documents="rfiDocuments[DOCUMENT_TYPES.RFI_PSEIC]"
+              :disabled="processing"
               @delete-r-f-i-document="deleteRFIDocument"
               @add-r-f-i-row="addRFIDocumentRow"
               @update-r-f-i-document="updateRFIDocument"
@@ -1221,6 +1225,7 @@
               :current-facility="currentFacility"
               :r-f-i-type="DOCUMENT_TYPES.RFI_PSEINCL"
               :r-f-i-documents="rfiDocuments[DOCUMENT_TYPES.RFI_PSEINCL]"
+              :disabled="processing"
               @delete-r-f-i-document="deleteRFIDocument"
               @add-r-f-i-row="addRFIDocumentRow"
               @update-r-f-i-document="updateRFIDocument"
@@ -1320,6 +1325,7 @@
               :current-facility="currentFacility"
               :r-f-i-type="DOCUMENT_TYPES.RFI_ACCUP"
               :r-f-i-documents="rfiDocuments[DOCUMENT_TYPES.RFI_ACCUP]"
+              :disabled="processing"
               @add-r-f-i-row="addRFIDocumentRow"
               @delete-r-f-i-document="deleteRFIDocument"
               @update-r-f-i-document="updateRFIDocument"
@@ -1660,7 +1666,10 @@ export default {
         documentResult = await this.processRFISupportingDocuments();
       }
 
-      const hasDocumentFailures = documentResult.failedFileNames.length > 0 || documentResult.failedDeleteCount > 0;
+      const hasDocumentFailures =
+        documentResult.failedFileNames.length > 0 ||
+        documentResult.failedDeleteCount > 0 ||
+        documentResult.refreshFailed;
       if (hasDocumentFailures) {
         this.setWarningAlert(this.buildDocumentWarningMessage(documentResult));
       } else if (showNotification) {
@@ -1733,13 +1742,16 @@ export default {
         this.documentsToDelete.push(item.annotationid);
       }
     },
-    getNewRFIDocuments() {
+    getUnsavedRFIDocuments() {
       return Object.values(this.rfiDocuments)
         .flat()
-        .filter((document) => !document.annotationid && document.file);
+        .filter((document) => !document.annotationid && !document.uploaded);
+    },
+    getNewRFIDocuments() {
+      return this.getUnsavedRFIDocuments().filter((document) => document.file);
     },
     async processRFISupportingDocuments() {
-      const result = { failedFileNames: [], failedDeleteCount: 0, virusMessage: null };
+      const result = { failedFileNames: [], failedDeleteCount: 0, virusMessage: null, refreshFailed: false };
 
       const deleteResults = await allSettledWithConcurrency(
         [...this.documentsToDelete],
@@ -1751,6 +1763,7 @@ export default {
       result.failedDeleteCount = this.documentsToDelete.length;
 
       // Rows without a file are optional and simply dropped. Invalid files are never sent.
+      const snapshotIds = new Set(this.getUnsavedRFIDocuments().map((document) => document.id));
       const newDocuments = this.getNewRFIDocuments();
       const invalidDocuments = newDocuments.filter((document) => !document.isValidFile);
       const validDocuments = newDocuments.filter((document) => document.isValidFile);
@@ -1760,6 +1773,9 @@ export default {
         MAX_CONCURRENT_DOCUMENT_REQUESTS,
         (document) => this.uploadRFIDocument(document),
       );
+      const uploadedDocuments = validDocuments.filter(
+        (_document, index) => uploadResults[index].status === 'fulfilled',
+      );
       const failedUploads = validDocuments.filter((_document, index) => uploadResults[index].status === 'rejected');
       uploadResults
         .filter((r) => r.status === 'rejected')
@@ -1768,14 +1784,25 @@ export default {
             result.virusMessage = reason.response.data?.message || result.virusMessage;
           }
         });
+      result.failedFileNames = [...invalidDocuments, ...failedUploads]
+        .map((document) => document.file?.name)
+        .filter(Boolean);
 
-      const pendingRows = [...invalidDocuments, ...failedUploads];
-      result.failedFileNames = pendingRows.map((document) => document.file?.name).filter(Boolean);
+      // Keep failed/invalid rows and any row added while this save was running.
+      const uploadedIds = new Set(uploadedDocuments.map((document) => document.id));
+      const pendingRows = this.getUnsavedRFIDocuments().filter(
+        (document) => !uploadedIds.has(document.id) && (document.file || !snapshotIds.has(document.id)),
+      );
 
       try {
         await this.refreshSupportingDocuments(pendingRows);
       } catch (error) {
         console.error(error);
+        // Uploaded files are in CMS already: mark them so they are not uploaded again.
+        uploadedDocuments.forEach((document) => {
+          document.uploaded = true;
+        });
+        result.refreshFailed = true;
       }
       return result;
     },
@@ -1796,7 +1823,7 @@ export default {
       };
       await this.saveUploadedDocuments([payload]);
     },
-    buildDocumentWarningMessage({ failedFileNames, failedDeleteCount, virusMessage }) {
+    buildDocumentWarningMessage({ failedFileNames, failedDeleteCount, virusMessage, refreshFailed }) {
       const messages = ['Request for Information has been saved'];
       if (failedFileNames.length > 0) {
         messages.push(`but the following documents could not be saved: ${failedFileNames.join(', ')}`);
@@ -1804,7 +1831,13 @@ export default {
       if (failedDeleteCount > 0) {
         messages.push(`${failedDeleteCount} document(s) could not be deleted`);
       }
-      let message = `${messages.join(', ')}. Please try again.`;
+      const hasFailedRequests = failedFileNames.length > 0 || failedDeleteCount > 0;
+      let message = hasFailedRequests ? `${messages.join(', ')}. Please try again.` : `${messages[0]}.`;
+      if (refreshFailed) {
+        message = hasFailedRequests
+          ? `${message} The document list could not be refreshed. Please reload the page.`
+          : `${messages[0]}, but the document list could not be refreshed. Please reload the page.`;
+      }
       if (virusMessage) {
         message = `${virusMessage} ${message}`;
       }

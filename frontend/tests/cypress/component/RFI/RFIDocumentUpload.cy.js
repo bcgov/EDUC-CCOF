@@ -100,6 +100,21 @@ describe('<RFIDocumentUpload />', () => {
     cy.get('@deleteRFIDocument').should('have.been.calledWith', savedDocument);
   });
 
+  it('should disable Add File, inputs and delete while saving', () => {
+    mountWithPinia({ props: { rFIDocuments: [newRow(), savedDocument], disabled: true } });
+    cy.contains('button', 'Add File').should('be.disabled');
+    cy.get('input[type="file"]').should('be.disabled');
+    cy.get('.delete-document').should('have.class', 'v-icon--disabled');
+  });
+
+  it('should show an uploaded row as text without a delete icon', () => {
+    const uploadedRow = { ...newRow(), file: new File(['x'], 'uploaded.pdf'), uploaded: true };
+    mountWithPinia({ props: { rFIDocuments: [uploadedRow] } });
+    cy.contains('uploaded.pdf');
+    cy.get('input[type="file"]').should('not.exist');
+    cy.get('.delete-document').should('not.exist');
+  });
+
   it('should hide Add File and delete when the application is submitted', () => {
     mountWithPinia({
       initialState: { application: { applicationStatus: APPLICATION_STATUSES.SUBMITTED } },
