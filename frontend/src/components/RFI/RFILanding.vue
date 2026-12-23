@@ -1639,38 +1639,7 @@ export default {
     async saveRfiAndDocuments(showNotification) {
       this.processing = true;
 
-      //checks if blank by comparing a default row for the list
-      //don't save blank rows
-      for (let i = this.model.expenseList.length - 1; i >= 0; i--) {
-        if (isEqual(this.model.expenseList[i], this.expenseObj)) {
-          this.model.expenseList.splice(i, 1);
-        }
-      }
-      for (let i = this.model.expansionList.length - 1; i >= 0; i--) {
-        if (isEqual(this.model.expansionList[i], this.expansionObj)) {
-          this.model.expansionList.splice(i, 1);
-        }
-      }
-      for (let i = this.model.fundingList.length - 1; i >= 0; i--) {
-        if (isEqual(this.model.fundingList[i], this.fundingObj)) {
-          this.model.fundingList.splice(i, 1);
-        }
-      }
-      for (let i = this.model.wageList.length - 1; i >= 0; i--) {
-        if (isEqual(this.model.wageList[i], this.wageObj)) {
-          this.model.wageList.splice(i, 1);
-        }
-      }
-      for (let i = this.model.indigenousExpenseList.length - 1; i >= 0; i--) {
-        if (isEqual(this.model.indigenousExpenseList[i], this.indigenousExpenseObj)) {
-          this.model.indigenousExpenseList.splice(i, 1);
-        }
-      }
-      for (let i = this.model.inclusionExpenseList.length - 1; i >= 0; i--) {
-        if (isEqual(omit(this.model.inclusionExpenseList[i], 'id'), this.inclusionExpenseObj)) {
-          this.model.inclusionExpenseList.splice(i, 1);
-        }
-      }
+      this.removeBlankRfiRows();
 
       this.setRfiModel({ ...this.model });
       let ccfriId = this.$route.params.urlGuid;
@@ -1698,6 +1667,23 @@ export default {
         this.setSuccessAlert('Success! Request for Information has been saved.');
       }
       this.processing = false;
+    },
+    //checks if blank by comparing a default row for the list
+    //don't save blank rows
+    removeBlankRows(list, blankRow, normalize = (row) => row) {
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (isEqual(normalize(list[i]), blankRow)) {
+          list.splice(i, 1);
+        }
+      }
+    },
+    removeBlankRfiRows() {
+      this.removeBlankRows(this.model.expenseList, this.expenseObj);
+      this.removeBlankRows(this.model.expansionList, this.expansionObj);
+      this.removeBlankRows(this.model.fundingList, this.fundingObj);
+      this.removeBlankRows(this.model.wageList, this.wageObj);
+      this.removeBlankRows(this.model.indigenousExpenseList, this.indigenousExpenseObj);
+      this.removeBlankRows(this.model.inclusionExpenseList, this.inclusionExpenseObj, (row) => omit(row, 'id'));
     },
     addObjToList(obj, list, arrayHasItems = false) {
       //when opening table for the first time, add a row so it always populates with one.
@@ -1760,8 +1746,8 @@ export default {
         MAX_CONCURRENT_DOCUMENT_REQUESTS,
         (annotationId) => DocumentService.deleteDocuments([annotationId]).then(() => annotationId),
       );
-      const deletedIds = deleteResults.filter((r) => r.status === 'fulfilled').map((r) => r.value);
-      this.documentsToDelete = this.documentsToDelete.filter((annotationId) => !deletedIds.includes(annotationId));
+      const deletedIds = new Set(deleteResults.filter((r) => r.status === 'fulfilled').map((r) => r.value));
+      this.documentsToDelete = this.documentsToDelete.filter((annotationId) => !deletedIds.has(annotationId));
       result.failedDeleteCount = this.documentsToDelete.length;
 
       // Rows without a file are optional and simply dropped. Invalid files are never sent.
