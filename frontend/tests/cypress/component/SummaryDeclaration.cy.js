@@ -142,7 +142,7 @@ describe('<SummaryDeclaration />', () => {
     });
   });
 
-  it('should render `Unlocked PCF application in progress` card', () => {
+  it('should not render `Unlocked PCF application in progress` card when a PCF is unlocked', () => {
     mountWithPinia({
       ...createAuthStore(),
       ...createDefaultAppStore(),
@@ -155,8 +155,10 @@ describe('<SummaryDeclaration />', () => {
         currentUrl: PATHS.PREFIX.CHANGE_REQUEST,
       },
     });
-    cy.contains('You have an unlocked PCF application still in progress.');
-    cy.contains('You will be unable to submit a change request until the Program Confirmation Form is updated.');
+    cy.contains('You have an unlocked PCF application still in progress.').should('not.exist');
+    cy.contains('You will be unable to submit a change request until the Program Confirmation Form is updated.').should(
+      'not.exist',
+    );
   });
 
   it('should not render `Unlocked PCF application in progress` card', () => {
