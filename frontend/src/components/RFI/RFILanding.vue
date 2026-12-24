@@ -187,11 +187,11 @@
             <RFIDocumentUpload
               :current-facility="currentFacility"
               :r-f-i-type="DOCUMENT_TYPES.RFI_EC"
-              :r-f-i-documents="rfiDocumentsEC"
-              @add-r-f-i-document="addRFISupportingDocument"
-              @delete-r-f-i-document="deleteRFISupportingDocument"
-              @add-r-f-i-row="addNewRowToUploadedDocuments"
-              @add-r-f-i-document-description="addRFISupportingDocumentDescription"
+              :r-f-i-documents="rfiDocuments[DOCUMENT_TYPES.RFI_EC]"
+              :disabled="processing"
+              @delete-r-f-i-document="deleteRFIDocument"
+              @add-r-f-i-row="addRFIDocumentRow"
+              @update-r-f-i-document="updateRFIDocument"
             />
 
             <div class="my-4">
@@ -650,11 +650,11 @@
               <RFIDocumentUpload
                 :current-facility="currentFacility"
                 :r-f-i-type="DOCUMENT_TYPES.RFI_DCSWI"
-                :r-f-i-documents="rfiDocumentsDCSWI"
-                @add-r-f-i-document="addRFISupportingDocument"
-                @add-r-f-i-row="addNewRowToUploadedDocuments"
-                @delete-r-f-i-document="deleteRFISupportingDocument"
-                @add-r-f-i-document-description="addRFISupportingDocumentDescription"
+                :r-f-i-documents="rfiDocuments[DOCUMENT_TYPES.RFI_DCSWI]"
+                :disabled="processing"
+                @add-r-f-i-row="addRFIDocumentRow"
+                @delete-r-f-i-document="deleteRFIDocument"
+                @update-r-f-i-document="updateRFIDocument"
               />
             </div>
           </template>
@@ -845,11 +845,11 @@
             <RFIDocumentUpload
               :current-facility="currentFacility"
               :r-f-i-type="DOCUMENT_TYPES.RFI_PSE"
-              :r-f-i-documents="rfiDocumentsPSE"
-              @add-r-f-i-document="addRFISupportingDocument"
-              @delete-r-f-i-document="deleteRFISupportingDocument"
-              @add-r-f-i-row="addNewRowToUploadedDocuments"
-              @add-r-f-i-document-description="addRFISupportingDocumentDescription"
+              :r-f-i-documents="rfiDocuments[DOCUMENT_TYPES.RFI_PSE]"
+              :disabled="processing"
+              @delete-r-f-i-document="deleteRFIDocument"
+              @add-r-f-i-row="addRFIDocumentRow"
+              @update-r-f-i-document="updateRFIDocument"
             />
           </template>
         </div>
@@ -1016,11 +1016,11 @@
             <RFIDocumentUpload
               :current-facility="currentFacility"
               :r-f-i-type="DOCUMENT_TYPES.RFI_PSEIC"
-              :r-f-i-documents="rfiDocumentsPSEIC"
-              @add-r-f-i-document="addRFISupportingDocument"
-              @delete-r-f-i-document="deleteRFISupportingDocument"
-              @add-r-f-i-row="addNewRowToUploadedDocuments"
-              @add-r-f-i-document-description="addRFISupportingDocumentDescription"
+              :r-f-i-documents="rfiDocuments[DOCUMENT_TYPES.RFI_PSEIC]"
+              :disabled="processing"
+              @delete-r-f-i-document="deleteRFIDocument"
+              @add-r-f-i-row="addRFIDocumentRow"
+              @update-r-f-i-document="updateRFIDocument"
             />
           </template>
           <!--end show if yes / yes selected-->
@@ -1224,11 +1224,11 @@
             <RFIDocumentUpload
               :current-facility="currentFacility"
               :r-f-i-type="DOCUMENT_TYPES.RFI_PSEINCL"
-              :r-f-i-documents="rfiDocumentsPSEINCL"
-              @add-r-f-i-document="addRFISupportingDocument"
-              @delete-r-f-i-document="deleteRFISupportingDocument"
-              @add-r-f-i-row="addNewRowToUploadedDocuments"
-              @add-r-f-i-document-description="addRFISupportingDocumentDescription"
+              :r-f-i-documents="rfiDocuments[DOCUMENT_TYPES.RFI_PSEINCL]"
+              :disabled="processing"
+              @delete-r-f-i-document="deleteRFIDocument"
+              @add-r-f-i-row="addRFIDocumentRow"
+              @update-r-f-i-document="updateRFIDocument"
             />
           </template>
         </div>
@@ -1324,11 +1324,11 @@
             <RFIDocumentUpload
               :current-facility="currentFacility"
               :r-f-i-type="DOCUMENT_TYPES.RFI_ACCUP"
-              :r-f-i-documents="rfiDocumentsACCUP"
-              @add-r-f-i-document="addRFISupportingDocument"
-              @add-r-f-i-row="addNewRowToUploadedDocuments"
-              @delete-r-f-i-document="deleteRFISupportingDocument"
-              @add-r-f-i-document-description="addRFISupportingDocumentDescription"
+              :r-f-i-documents="rfiDocuments[DOCUMENT_TYPES.RFI_ACCUP]"
+              :disabled="processing"
+              @add-r-f-i-row="addRFIDocumentRow"
+              @delete-r-f-i-document="deleteRFIDocument"
+              @update-r-f-i-document="updateRFIDocument"
             />
           </template>
         </div>
@@ -1371,9 +1371,47 @@ import DocumentService from '@/services/documentService';
 import alertMixin from '@/mixins/alertMixin.js';
 import globalMixin from '@/mixins/globalMixin.js';
 import { deepCloneObject } from '@/utils/common.js';
+import { getFileNameWithMaxNameLength, readFile } from '@/utils/file.js';
 import rules from '@/utils/rules.js';
 
-import { DOCUMENT_TYPES, PROGRAM_YEAR_LANGUAGE_TYPES, RFI_PSE_INCLUSION_PARENT_FEE_SCOPES } from '@/utils/constants.js';
+import {
+  CHANGE_TYPES,
+  DOCUMENT_TYPES,
+  PROGRAM_YEAR_LANGUAGE_TYPES,
+  RFI_PSE_INCLUSION_PARENT_FEE_SCOPES,
+} from '@/utils/constants.js';
+
+const RFI_DOCUMENT_TYPES = [
+  DOCUMENT_TYPES.RFI_EC,
+  DOCUMENT_TYPES.RFI_DCSWI,
+  DOCUMENT_TYPES.RFI_PSE,
+  DOCUMENT_TYPES.RFI_PSEIC,
+  DOCUMENT_TYPES.RFI_PSEINCL,
+  DOCUMENT_TYPES.RFI_ACCUP,
+];
+const MAX_CONCURRENT_DOCUMENT_REQUESTS = 3;
+
+function createEmptyRfiDocuments() {
+  return Object.fromEntries(RFI_DOCUMENT_TYPES.map((type) => [type, []]));
+}
+
+// Runs task for every item with at most `limit` tasks in flight. Results keep the order of items.
+async function allSettledWithConcurrency(items, limit, task) {
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  const worker = async () => {
+    while (nextIndex < items.length) {
+      const index = nextIndex++;
+      try {
+        results[index] = { status: 'fulfilled', value: await task(items[index]) };
+      } catch (reason) {
+        results[index] = { status: 'rejected', reason };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
 
 let model = {
   expansionList: [],
@@ -1397,6 +1435,14 @@ export default {
   },
   mixins: [alertMixin, globalMixin],
   async beforeRouteLeave(_to, _from, next) {
+    const rfiAppStore = useRfiAppStore();
+    rfiAppStore.setRfiModel(this.model);
+    await this.save(false);
+    next();
+  },
+  // Switching facility reuses this component, so save here as beforeRouteLeave does.
+  // this.$route still points to the current facility until next() is called.
+  async beforeRouteUpdate(_to, _from, next) {
     const rfiAppStore = useRfiAppStore();
     rfiAppStore.setRfiModel(this.model);
     await this.save(false);
@@ -1455,13 +1501,9 @@ export default {
       },
       model,
       processing: false,
-      rfiDocuments: {},
-      rfiDocumentsEC: [],
-      rfiDocumentsACCUP: [],
-      rfiDocumentsDCSWI: [],
-      rfiDocumentsPSE: [],
-      rfiDocumentsPSEIC: [],
-      rfiDocumentsPSEINCL: [],
+      savePromise: null,
+      rfiDocuments: createEmptyRfiDocuments(),
+      documentsToDelete: [],
     };
   },
 
@@ -1482,6 +1524,7 @@ export default {
       'getNavByCCFRIId',
       'isChangeRequest',
       'changeRequestId',
+      'changeType',
       'navBarList',
     ]),
     ...mapState(useReportChangesStore, ['changeRequestStatus']),
@@ -1558,6 +1601,7 @@ export default {
           window.scrollTo(0, 0);
           let ccfriId = this.$route.params.urlGuid;
           await this.loadRfi(ccfriId);
+          this.documentsToDelete = [];
           await this.refreshSupportingDocuments();
           this.model = deepCloneObject(this.rfiModel);
           if (!this.model.inclusionExpenseList) {
@@ -1596,40 +1640,28 @@ export default {
       this.$router.push(this.previousPath);
     },
     async save(showNotification) {
+      if (this.savePromise) {
+        await this.savePromise;
+      }
+      // Another caller waiting on the same save may already have started the follow-up save.
+      if (this.savePromise) {
+        return this.savePromise;
+      }
+      const savePromise = this.saveRfiAndDocuments(showNotification);
+      this.savePromise = savePromise;
+      try {
+        await savePromise;
+      } finally {
+        if (this.savePromise === savePromise) {
+          this.savePromise = null;
+          this.processing = false;
+        }
+      }
+    },
+    async saveRfiAndDocuments(showNotification) {
       this.processing = true;
 
-      //checks if blank by comparing a default row for the list
-      //don't save blank rows
-      for (let i = this.model.expenseList.length - 1; i >= 0; i--) {
-        if (isEqual(this.model.expenseList[i], this.expenseObj)) {
-          this.model.expenseList.splice(i, 1);
-        }
-      }
-      for (let i = this.model.expansionList.length - 1; i >= 0; i--) {
-        if (isEqual(this.model.expansionList[i], this.expansionObj)) {
-          this.model.expansionList.splice(i, 1);
-        }
-      }
-      for (let i = this.model.fundingList.length - 1; i >= 0; i--) {
-        if (isEqual(this.model.fundingList[i], this.fundingObj)) {
-          this.model.fundingList.splice(i, 1);
-        }
-      }
-      for (let i = this.model.wageList.length - 1; i >= 0; i--) {
-        if (isEqual(this.model.wageList[i], this.wageObj)) {
-          this.model.wageList.splice(i, 1);
-        }
-      }
-      for (let i = this.model.indigenousExpenseList.length - 1; i >= 0; i--) {
-        if (isEqual(this.model.indigenousExpenseList[i], this.indigenousExpenseObj)) {
-          this.model.indigenousExpenseList.splice(i, 1);
-        }
-      }
-      for (let i = this.model.inclusionExpenseList.length - 1; i >= 0; i--) {
-        if (isEqual(omit(this.model.inclusionExpenseList[i], 'id'), this.inclusionExpenseObj)) {
-          this.model.inclusionExpenseList.splice(i, 1);
-        }
-      }
+      this.removeBlankRfiRows();
 
       this.setRfiModel({ ...this.model });
       let ccfriId = this.$route.params.urlGuid;
@@ -1639,15 +1671,42 @@ export default {
         if (friApplicationGuid) {
           this.model.rfiId = friApplicationGuid;
         }
-        await this.processRFISupportingDocuments();
-        if (showNotification) {
-          this.setSuccessAlert('Success! Request for Information has been saved.');
-          await this.refreshSupportingDocuments();
-        }
       } catch {
         this.setFailureAlert('An error occurred while saving. Please try again later.');
+        return;
       }
-      this.processing = false;
+
+      let documentResult = { failedFileNames: [], failedDeleteCount: 0, virusMessage: null, refreshFailed: false };
+      if (!this.isReadOnly) {
+        documentResult = await this.processRFISupportingDocuments();
+      }
+
+      const hasDocumentFailures =
+        documentResult.failedFileNames.length > 0 ||
+        documentResult.failedDeleteCount > 0 ||
+        documentResult.refreshFailed;
+      if (hasDocumentFailures) {
+        this.setWarningAlert(this.buildDocumentWarningMessage(documentResult));
+      } else if (showNotification) {
+        this.setSuccessAlert('Success! Request for Information has been saved.');
+      }
+    },
+    //checks if blank by comparing a default row for the list
+    //don't save blank rows
+    removeBlankRows(list, blankRow, normalize = (row) => row) {
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (isEqual(normalize(list[i]), blankRow)) {
+          list.splice(i, 1);
+        }
+      }
+    },
+    removeBlankRfiRows() {
+      this.removeBlankRows(this.model.expenseList, this.expenseObj);
+      this.removeBlankRows(this.model.expansionList, this.expansionObj);
+      this.removeBlankRows(this.model.fundingList, this.fundingObj);
+      this.removeBlankRows(this.model.wageList, this.wageObj);
+      this.removeBlankRows(this.model.indigenousExpenseList, this.indigenousExpenseObj);
+      this.removeBlankRows(this.model.inclusionExpenseList, this.inclusionExpenseObj, (row) => omit(row, 'id'));
     },
     addObjToList(obj, list, arrayHasItems = false) {
       //when opening table for the first time, add a row so it always populates with one.
@@ -1664,163 +1723,142 @@ export default {
       }
       list.splice(index, 1);
     },
-    async refreshSupportingDocuments() {
+    async refreshSupportingDocuments(pendingRows = []) {
       await this.getDocuments(this.applicationId);
-      this.loadDocsForRFIType(this.currentFacility.facilityId);
+      this.loadDocsForRFIType(this.currentFacility?.facilityId, pendingRows);
     },
-    loadDocsForRFIType(facilityId) {
-      this.rfiDocumentsEC = [];
-      this.rfiDocumentsDCSWI = [];
-      this.rfiDocumentsPSE = [];
-      this.rfiDocumentsPSEIC = [];
-      this.rfiDocumentsPSEINCL = [];
-      this.rfiDocumentsACCUP = [];
-      this.rfiDocumentsEC =
-        this.uploadedDocuments?.filter(
-          (x) => x.documentType === DOCUMENT_TYPES.RFI_EC && x.ccof_facility === facilityId,
-        ) || [];
-      this.rfiDocumentsDCSWI =
-        this.uploadedDocuments?.filter(
-          (x) => x.documentType === DOCUMENT_TYPES.RFI_DCSWI && x.ccof_facility === facilityId,
-        ) || [];
-      this.rfiDocumentsPSE =
-        this.uploadedDocuments?.filter(
-          (x) => x.documentType === DOCUMENT_TYPES.RFI_PSE && x.ccof_facility === facilityId,
-        ) || [];
-      this.rfiDocumentsPSEIC =
-        this.uploadedDocuments?.filter(
-          (x) => x.documentType === DOCUMENT_TYPES.RFI_PSEIC && x.ccof_facility === facilityId,
-        ) || [];
-      this.rfiDocumentsPSEINCL =
-        this.uploadedDocuments?.filter(
-          (x) => x.documentType === DOCUMENT_TYPES.RFI_PSEINCL && x.ccof_facility === facilityId,
-        ) || [];
-      this.rfiDocumentsACCUP =
-        this.uploadedDocuments?.filter(
-          (x) => x.documentType === DOCUMENT_TYPES.RFI_ACCUP && x.ccof_facility === facilityId,
-        ) || [];
+    loadDocsForRFIType(facilityId, pendingRows = []) {
+      const rfiDocuments = createEmptyRfiDocuments();
+      const queuedForDelete = new Set(this.documentsToDelete);
+      this.uploadedDocuments
+        ?.filter(
+          (document) =>
+            document.ccof_facility === facilityId &&
+            rfiDocuments[document.documentType] &&
+            !queuedForDelete.has(document.annotationid),
+        )
+        ?.forEach((document) => {
+          rfiDocuments[document.documentType].push({ ...document, id: document.annotationid });
+        });
+      pendingRows.forEach((row) => rfiDocuments[row.documentType]?.unshift(row));
+      this.rfiDocuments = rfiDocuments;
     },
-    addRFISupportingDocument(item) {
-      const foundItemIndex = this.uploadedDocuments.findIndex((el) => el.id === item.id);
-      if (foundItemIndex > -1) {
-        this.uploadedDocuments[foundItemIndex] = item;
-      } else {
-        this.uploadedDocuments.push(item);
+    addRFIDocumentRow(row) {
+      this.rfiDocuments[row.documentType]?.unshift(row);
+    },
+    updateRFIDocument({ id, documentType, ...changes }) {
+      const row = this.rfiDocuments[documentType]?.find((document) => document.id === id);
+      if (row) {
+        Object.assign(row, changes);
       }
     },
-    addRFISupportingDocumentDescription(item) {
-      const foundItemIndex = this.uploadedDocuments.findIndex((el) => el.id === item.id);
-      if (foundItemIndex > -1) {
-        this.uploadedDocuments[foundItemIndex].description = item.description;
+    deleteRFIDocument(item) {
+      const documents = this.rfiDocuments[item.documentType];
+      const index = documents?.findIndex((document) => document.id === item.id) ?? -1;
+      if (index > -1) {
+        documents.splice(index, 1);
+      }
+      if (item.annotationid && !this.documentsToDelete.includes(item.annotationid)) {
+        this.documentsToDelete.push(item.annotationid);
       }
     },
-    addNewRowToUploadedDocuments(item) {
-      switch (item.documentType) {
-        case DOCUMENT_TYPES.RFI_EC:
-          this.rfiDocumentsEC.unshift(item);
-          break;
-        case DOCUMENT_TYPES.RFI_DCSWI:
-          this.rfiDocumentsDCSWI.unshift(item);
-          break;
-        case DOCUMENT_TYPES.RFI_PSE:
-          this.rfiDocumentsPSE.unshift(item);
-          break;
-        case DOCUMENT_TYPES.RFI_PSEIC:
-          this.rfiDocumentsPSEIC.unshift(item);
-          break;
-        case DOCUMENT_TYPES.RFI_PSEINCL:
-          this.rfiDocumentsPSEINCL.unshift(item);
-          break;
-        case DOCUMENT_TYPES.RFI_ACCUP:
-          this.rfiDocumentsACCUP.unshift(item);
-          break;
-      }
-      this.uploadedDocuments.unshift(item);
+    getUnsavedRFIDocuments() {
+      return Object.values(this.rfiDocuments)
+        .flat()
+        .filter((document) => !document.annotationid && !document.uploaded);
     },
-    // custom function to find index of an object in an array based on id or annotationid
-    findRFIDocIndex(array, item) {
-      let index = array.findIndex((el) => el.id === item.id);
-      if (index === -1) {
-        index = array.findIndex((el) => el.annotationid === item.annotationid);
-      }
-      return index;
-    },
-    deleteRFISupportingDocument(item) {
-      const index = this.findRFIDocIndex(this.uploadedDocuments, item);
-      if (item.annotationid) {
-        let deletedItems = this.uploadedDocuments['deletedItems'];
-        if (deletedItems?.length > 0) {
-          deletedItems.push(item.annotationid);
-          this.uploadedDocuments['deletedItems'] = deletedItems;
-        } else {
-          deletedItems = [];
-          deletedItems.push(item.annotationid);
-          this.uploadedDocuments['deletedItems'] = deletedItems;
-        }
-      }
-      this.uploadedDocuments.splice(index, 1);
-
-      switch (item.documentType) {
-        case DOCUMENT_TYPES.RFI_EC:
-          this.rfiDocumentsEC.splice(this.findRFIDocIndex(this.rfiDocumentsEC, item), 1);
-          break;
-        case DOCUMENT_TYPES.RFI_DCSWI:
-          this.rfiDocumentsDCSWI.splice(this.findRFIDocIndex(this.rfiDocumentsDCSWI, item), 1);
-          break;
-        case DOCUMENT_TYPES.RFI_PSE:
-          this.rfiDocumentsPSE.splice(this.findRFIDocIndex(this.rfiDocumentsPSE, item), 1);
-          break;
-        case DOCUMENT_TYPES.RFI_PSEIC:
-          this.rfiDocumentsPSEIC.splice(this.findRFIDocIndex(this.rfiDocumentsPSEIC, item), 1);
-          break;
-        case DOCUMENT_TYPES.RFI_PSEINCL:
-          this.rfiDocumentsPSEINCL.splice(this.findRFIDocIndex(this.rfiDocumentsPSEINCL, item), 1);
-          break;
-        case DOCUMENT_TYPES.RFI_ACCUP:
-          this.rfiDocumentsACCUP.splice(this.findRFIDocIndex(this.rfiDocumentsACCUP, item), 1);
-          break;
-      }
+    getNewRFIDocuments() {
+      return this.getUnsavedRFIDocuments().filter((document) => document.file);
     },
     async processRFISupportingDocuments() {
-      await this.processDocumentFileDelete();
-      const newFilesAdded = this.uploadedDocuments.filter((el) => !el.annotationid);
-      if (newFilesAdded.length > 0) {
-        await this.processDocumentFilesSave(newFilesAdded);
-      }
-    },
-    async processDocumentFileDelete() {
-      if (this.uploadedDocuments?.deletedItems?.length > 0) {
-        await DocumentService.deleteDocuments(this.uploadedDocuments.deletedItems);
-        this.uploadedDocuments.deletedItems = [];
-      }
-    },
-    async processDocumentFilesSave(newFilesAdded) {
-      const payload = [];
-      for (const file of newFilesAdded) {
-        if (file.documentbody) {
-          const obj = {
-            ccof_applicationid: this.applicationId,
-            ccof_facility: this.currentFacility?.facilityId,
-            subject: file.documentType,
-            filename: file.filename,
-            filesize: file.filesize,
-            documentbody: file.documentbody,
-            notetext: file.description,
-          };
-          payload.push(obj);
-        }
-      }
+      const result = { failedFileNames: [], failedDeleteCount: 0, virusMessage: null, refreshFailed: false };
+
+      const deleteResults = await allSettledWithConcurrency(
+        [...this.documentsToDelete],
+        MAX_CONCURRENT_DOCUMENT_REQUESTS,
+        (annotationId) => DocumentService.deleteDocuments([annotationId]).then(() => annotationId),
+      );
+      const deletedIds = new Set(deleteResults.filter((r) => r.status === 'fulfilled').map((r) => r.value));
+      this.documentsToDelete = this.documentsToDelete.filter((annotationId) => !deletedIds.has(annotationId));
+      result.failedDeleteCount = this.documentsToDelete.length;
+
+      // Rows without a file are optional and simply dropped. Invalid files are never sent.
+      const snapshotIds = new Set(this.getUnsavedRFIDocuments().map((document) => document.id));
+      const newDocuments = this.getNewRFIDocuments();
+      const invalidDocuments = newDocuments.filter((document) => !document.isValidFile);
+      const validDocuments = newDocuments.filter((document) => document.isValidFile);
+
+      const uploadContext = {
+        applicationId: this.applicationId,
+        facilityId: this.currentFacility?.facilityId,
+        isMtfi: this.changeType === CHANGE_TYPES.MTFI,
+      };
+      const uploadResults = await allSettledWithConcurrency(
+        validDocuments,
+        MAX_CONCURRENT_DOCUMENT_REQUESTS,
+        (document) => this.uploadRFIDocument(document, uploadContext),
+      );
+      const uploadedDocuments = validDocuments.filter(
+        (_document, index) => uploadResults[index].status === 'fulfilled',
+      );
+      const failedUploads = validDocuments.filter((_document, index) => uploadResults[index].status === 'rejected');
+      uploadResults
+        .filter((r) => r.status === 'rejected')
+        .forEach(({ reason }) => {
+          if (reason?.response?.status === 422 || reason?.response?.data?.status === 422) {
+            result.virusMessage = reason.response.data?.message || result.virusMessage;
+          }
+        });
+      result.failedFileNames = [...invalidDocuments, ...failedUploads]
+        .map((document) => document.file?.name)
+        .filter(Boolean);
+
+      // Keep failed/invalid rows and any row added while this save was running.
+      const uploadedIds = new Set(uploadedDocuments.map((document) => document.id));
+      const pendingRows = this.getUnsavedRFIDocuments().filter(
+        (document) => !uploadedIds.has(document.id) && (document.file || !snapshotIds.has(document.id)),
+      );
+
       try {
-        await this.saveUploadedDocuments(payload);
-      } catch (e) {
-        console.error(e);
-        if (e.response.data.status === 422) {
-          // Most likely found a virus
-          this.setFailureAlert(e.response.data.message);
-        } else {
-          this.setFailureAlert('An error occurred while saving. Please try again later.');
-        }
+        await this.refreshSupportingDocuments(pendingRows);
+      } catch (error) {
+        console.error(error);
+        // Uploaded files are in CMS already: mark them so they are not uploaded again.
+        uploadedDocuments.forEach((document) => {
+          document.uploaded = true;
+        });
+        result.refreshFailed = true;
       }
+      return result;
+    },
+    async uploadRFIDocument(document, { applicationId, facilityId, isMtfi }) {
+      const convertedFile = await readFile(document.file);
+      const filename = isMtfi ? getFileNameWithMaxNameLength(`MTFI_${document.file.name}`) : convertedFile.filename;
+      const payload = {
+        ccof_applicationid: applicationId,
+        ccof_facility: facilityId,
+        subject: document.documentType,
+        filename,
+        filesize: convertedFile.filesize,
+        documentbody: convertedFile.documentbody,
+        notetext: document.description,
+      };
+      await this.saveUploadedDocuments([payload]);
+    },
+    buildDocumentWarningMessage({ failedFileNames, failedDeleteCount, virusMessage, refreshFailed }) {
+      const problems = [];
+      if (failedFileNames.length > 0) {
+        problems.push(`the following documents could not be saved: ${failedFileNames.join(', ')}`);
+      }
+      if (failedDeleteCount > 0) {
+        problems.push(`${failedDeleteCount} document(s) could not be deleted`);
+      }
+      if (refreshFailed) {
+        problems.push('the document list could not be refreshed');
+      }
+      const action = refreshFailed ? 'Please reload the page.' : 'Please try again.';
+      const message = `Request for Information has been saved, but ${problems.join('; ')}. ${action}`;
+      return virusMessage ? `${virusMessage} ${message}` : message;
     },
   },
 };
