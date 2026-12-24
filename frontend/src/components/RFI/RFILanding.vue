@@ -1440,11 +1440,12 @@ export default {
     await this.save(false);
     next();
   },
-  // Switching facility reuses this component: let a running save finish so its documents stay with this facility.
+  // Switching facility reuses this component, so save here as beforeRouteLeave does.
+  // this.$route still points to the current facility until next() is called.
   async beforeRouteUpdate(_to, _from, next) {
-    if (this.savePromise) {
-      await this.savePromise;
-    }
+    const rfiAppStore = useRfiAppStore();
+    rfiAppStore.setRfiModel(this.model);
+    await this.save(false);
     next();
   },
   data() {
@@ -1653,6 +1654,7 @@ export default {
       } finally {
         if (this.savePromise === savePromise) {
           this.savePromise = null;
+          this.processing = false;
         }
       }
     },
@@ -1671,11 +1673,10 @@ export default {
         }
       } catch {
         this.setFailureAlert('An error occurred while saving. Please try again later.');
-        this.processing = false;
         return;
       }
 
-      let documentResult = { failedFileNames: [], failedDeleteCount: 0, virusMessage: null };
+      let documentResult = { failedFileNames: [], failedDeleteCount: 0, virusMessage: null, refreshFailed: false };
       if (!this.isReadOnly) {
         documentResult = await this.processRFISupportingDocuments();
       }
@@ -1689,7 +1690,6 @@ export default {
       } else if (showNotification) {
         this.setSuccessAlert('Success! Request for Information has been saved.');
       }
-      this.processing = false;
     },
     //checks if blank by comparing a default row for the list
     //don't save blank rows
@@ -1729,8 +1729,14 @@ export default {
     },
     loadDocsForRFIType(facilityId, pendingRows = []) {
       const rfiDocuments = createEmptyRfiDocuments();
+      const queuedForDelete = new Set(this.documentsToDelete);
       this.uploadedDocuments
-        ?.filter((document) => document.ccof_facility === facilityId && rfiDocuments[document.documentType])
+        ?.filter(
+          (document) =>
+            document.ccof_facility === facilityId &&
+            rfiDocuments[document.documentType] &&
+            !queuedForDelete.has(document.annotationid),
+        )
         ?.forEach((document) => {
           rfiDocuments[document.documentType].push({ ...document, id: document.annotationid });
         });
@@ -1840,24 +1846,19 @@ export default {
       await this.saveUploadedDocuments([payload]);
     },
     buildDocumentWarningMessage({ failedFileNames, failedDeleteCount, virusMessage, refreshFailed }) {
-      const messages = ['Request for Information has been saved'];
+      const problems = [];
       if (failedFileNames.length > 0) {
-        messages.push(`but the following documents could not be saved: ${failedFileNames.join(', ')}`);
+        problems.push(`the following documents could not be saved: ${failedFileNames.join(', ')}`);
       }
       if (failedDeleteCount > 0) {
-        messages.push(`${failedDeleteCount} document(s) could not be deleted`);
+        problems.push(`${failedDeleteCount} document(s) could not be deleted`);
       }
-      const hasFailedRequests = failedFileNames.length > 0 || failedDeleteCount > 0;
-      let message = hasFailedRequests ? `${messages.join(', ')}. Please try again.` : `${messages[0]}.`;
       if (refreshFailed) {
-        message = hasFailedRequests
-          ? `${message} The document list could not be refreshed. Please reload the page.`
-          : `${messages[0]}, but the document list could not be refreshed. Please reload the page.`;
+        problems.push('the document list could not be refreshed');
       }
-      if (virusMessage) {
-        message = `${virusMessage} ${message}`;
-      }
-      return message;
+      const action = refreshFailed ? 'Please reload the page.' : 'Please try again.';
+      const message = `Request for Information has been saved, but ${problems.join('; ')}. ${action}`;
+      return virusMessage ? `${virusMessage} ${message}` : message;
     },
   },
 };

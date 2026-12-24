@@ -96,7 +96,13 @@ function mountRFILanding(initialState = buildInitialState()) {
           },
         },
       })
-      .then(({ wrapper }) => wrapper.vm),
+      .then(({ wrapper }) =>
+        // Wait for the initial load to finish, as users only see the form after it does.
+        cy
+          .wrap(wrapper.vm)
+          .should((vm) => expect(vm.loading).to.equal(false))
+          .then(() => wrapper.vm),
+      ),
   );
 }
 
@@ -181,6 +187,26 @@ describe('<RFILanding /> document handling', () => {
       });
       cy.wait('@deleteDocument').its('request.body').should('deep.equal', ['annotation-ec']);
       cy.then(() => expect(vm.documentsToDelete).to.have.length(0));
+    });
+  });
+
+  it('should keep a document hidden and queued when its delete fails', () => {
+    interceptDocuments();
+    cy.intercept('DELETE', ApiRoutes.DOCUMENT, { statusCode: 500 }).as('deleteDocument');
+    mountRFILanding().then((vm) => {
+      cy.wait('@getDocuments');
+      cy.then(() => {
+        vm.deleteRFIDocument(vm.rfiDocuments[DOCUMENT_TYPES.RFI_EC][0]);
+        return vm.save(true);
+      });
+      cy.then(() => {
+        expect(vm.rfiDocuments[DOCUMENT_TYPES.RFI_EC]).to.have.length(0);
+        expect(vm.documentsToDelete).to.deep.equal(['annotation-ec']);
+        expect(vm.processing).to.equal(false);
+        expect(useAppStore().addAlertNotification).to.have.been.calledWithMatch({
+          text: 'Request for Information has been saved, but 1 document(s) could not be deleted. Please try again.',
+        });
+      });
     });
   });
 
@@ -364,6 +390,24 @@ describe('<RFILanding /> document handling', () => {
       cy.then(() => guardPromise);
       cy.get('@next').should('have.been.calledOnce');
       cy.get('@uploadDocument.all').should('have.length', 1);
+    });
+  });
+
+  it('should save pending documents before switching to another facility without clicking Save', () => {
+    interceptDocuments([]);
+    cy.intercept('POST', ApiRoutes.SUPPORTING_DOCUMENT_UPLOAD, { statusCode: 200 }).as('uploadDocument');
+    cy.intercept('DELETE', ApiRoutes.DOCUMENT, { statusCode: 200 }).as('deleteDocument');
+    mountRFILanding().then((vm) => {
+      const next = cy.stub().as('next');
+      cy.wait('@getDocuments');
+      cy.then(() => {
+        addFileRow(vm, DOCUMENT_TYPES.RFI_EC, 'row-ec', pdfFile('ec.pdf'));
+        vm.documentsToDelete.push('annotation-old');
+        return RFILanding.beforeRouteUpdate.call(vm, {}, {}, next);
+      });
+      cy.wait('@uploadDocument').its('request.body.0.ccof_facility').should('equal', facilityId);
+      cy.wait('@deleteDocument').its('request.body').should('deep.equal', ['annotation-old']);
+      cy.get('@next').should('have.been.calledOnce');
     });
   });
 

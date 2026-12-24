@@ -151,6 +151,7 @@ export default {
     this.FILE_REQUIREMENTS_TEXT = FILE_REQUIREMENTS_TEXT;
     this.FILE_TYPES_ACCEPT = FILE_TYPES_ACCEPT;
     this.rules = rules;
+    // Uploading a document is optional: keep only the file rules that pass when no file is selected.
     this.fileRules = rules.fileRules.filter((rule) => rule(null) === true);
   },
   methods: {
