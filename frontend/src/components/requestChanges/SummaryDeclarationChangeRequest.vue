@@ -20,16 +20,6 @@
         </div>
       </v-card>
 
-      <v-card v-if="isSomeApplicationUnlocked" class="my-8" elevation="4">
-        <v-card-title class="rounded-t-lg py-3 px-8 noticeAlert">
-          <v-icon size="x-large" class="py-1 px-3 noticeAlertIcon"> mdi-alert-octagon </v-icon>
-          You have an unlocked PCF application still in progress.
-        </v-card-title>
-        <p class="pa-4">
-          You will be unable to submit a change request until the Program Confirmation Form is updated.
-        </p>
-      </v-card>
-
       <v-card class="rounded-lg" elevation="4">
         <v-card-title class="rounded-t-lg py-3 card-title"> Summary </v-card-title>
         <v-skeleton-loader
@@ -168,7 +158,7 @@
     <NavButton
       :is-submit-displayed="true"
       class="mt-10"
-      :is-submit-disabled="!isPageComplete || isReadOnly || isSomeApplicationUnlocked"
+      :is-submit-disabled="!isPageComplete || isReadOnly"
       :is-processing="isProcessing"
       @previous="previous"
       @submit="submit"
@@ -223,7 +213,7 @@ import AFSSummary from '@/components/summary/group/AFSSummary.vue';
 import ChangeRequestDeclarationTextV1 from '@/components/requestChanges/changeRequestDeclarationTextVersions/ChangeRequestDeclarationTextV1.vue';
 import ChangeRequestDeclarationTextV2 from '@/components/requestChanges/changeRequestDeclarationTextVersions/ChangeRequestDeclarationTextV2.vue';
 import ChangeNotificationFormSummary from '@/components/summary/changeRequest/ChangeNotificationFormSummary.vue';
-import { deepCloneObject, isAnyApplicationUnlocked } from '@/utils/common.js';
+import { deepCloneObject } from '@/utils/common.js';
 import ChangeRequestService from '@/services/changeRequestService';
 import DocumentService from '@/services/documentService';
 import { formatSubmissionTimestamp } from '@/utils/format';
@@ -268,10 +258,6 @@ export default {
     },
     showDeclarationV2() {
       return !this.isReadOnly || this.declarationModel?.declarationVersion === DECLARATION_TEXT_VERSIONS.V2;
-    },
-    isSomeApplicationUnlocked() {
-      const applicationList = Array.from(this.applicationMap?.values());
-      return isAnyApplicationUnlocked(applicationList);
     },
     isSummaryComplete() {
       if (this.hasChangeRequestType('MTFI')) {

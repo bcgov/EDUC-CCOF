@@ -88,7 +88,7 @@ describe('<SummaryDeclarationChangeRequest />', () => {
     cy.contains('Incomplete Form').should('not.exist');
   });
 
-  it('should render `PCF unlocked` card', () => {
+  it('should not render `PCF unlocked` card when a PCF is unlocked', () => {
     mountWithPinia({
       initialState: {
         ...createAuthState(),
@@ -97,8 +97,10 @@ describe('<SummaryDeclarationChangeRequest />', () => {
         },
       },
     });
-    cy.contains('You have an unlocked PCF application still in progress.');
-    cy.contains('You will be unable to submit a change request until the Program Confirmation Form is updated.');
+    cy.contains('You have an unlocked PCF application still in progress.').should('not.exist');
+    cy.contains('You will be unable to submit a change request until the Program Confirmation Form is updated.').should(
+      'not.exist',
+    );
   });
 
   context('Summary Card', () => {

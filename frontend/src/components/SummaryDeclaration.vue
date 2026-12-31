@@ -7,17 +7,6 @@
         :organization-name="userInfo.organizationName"
       />
 
-      <!-- Do not allow CR New Fac to be submitted if PCF is unlocked -->
-      <v-card v-if="isSomeApplicationUnlocked && isChangeRequest" elevation="4" class="my-8">
-        <v-card-title class="rounded-t-lg py-3 noticeAlert">
-          <v-icon size="x-large" class="py-1 px-3 noticeAlertIcon"> mdi-alert-octagon </v-icon>
-          You have an unlocked PCF application still in progress.
-        </v-card-title>
-        <p class="pa-4">
-          You will be unable to submit a change request until the Program Confirmation Form is updated.
-        </p>
-      </v-card>
-
       <div class="text-center text-h5 text-primary">
         To submit your application, review this summary of your information and scroll down to sign the declaration.
       </div>
@@ -226,7 +215,6 @@ import {
   ORGANIZATION_PROVIDER_TYPES,
   PATHS,
 } from '@/utils/constants.js';
-import { isAnyApplicationUnlocked } from '@/utils/common.js';
 
 export default {
   components: {
@@ -318,10 +306,6 @@ export default {
     },
     showDeclarationV2() {
       return !this.isReadOnly || this.declarationModel?.declarationVersion === DECLARATION_TEXT_VERSIONS.V2;
-    },
-    isSomeApplicationUnlocked() {
-      const applicationList = Array.from(this.applicationMap?.values());
-      return isAnyApplicationUnlocked(applicationList);
     },
     allFacilitiesApproved() {
       return this.facilities?.every((facility) => {
